@@ -1,0 +1,6 @@
+{
+  "name": "QuantPulse AI",
+  "description": "Institutional-grade AI stock analytics, interactive TradingView-style technical charting, multi-factor conviction forecasting, real-time news impact calibration, and portfolio intelligence terminal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

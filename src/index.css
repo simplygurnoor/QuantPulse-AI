@@ -1,0 +1,161 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root,
+  [data-theme="dark-slate"] {
+    --qp-bg: #0b0f19;
+    --qp-surface: #111827;
+    --qp-surface-2: #161f32;
+    --qp-surface-hover: #1c2740;
+    --qp-border: #1e293b;
+    --qp-border-strong: #2d3b55;
+    --qp-text: #f8fafc;
+    --qp-text-secondary: #cbd5e1;
+    --qp-text-muted: #7e8da4;
+    --qp-accent: #10b981;
+    --qp-accent-contrast: #04130d;
+    --qp-bull: #10b981;
+    --qp-bear: #ef4444;
+    --qp-warn: #f59e0b;
+    --qp-blue: #3b82f6;
+    --qp-chart-grid: rgba(148, 163, 184, 0.1);
+    --qp-chart-axis: #7e8da4;
+  }
+
+  [data-theme="midnight-oled"] {
+    --qp-bg: #000000;
+    --qp-surface: #090b10;
+    --qp-surface-2: #11141d;
+    --qp-surface-hover: #181d29;
+    --qp-border: #1b202e;
+    --qp-border-strong: #293145;
+    --qp-text: #ffffff;
+    --qp-text-secondary: #d1d5db;
+    --qp-text-muted: #768096;
+    --qp-accent: #10b981;
+    --qp-accent-contrast: #000000;
+    --qp-bull: #10b981;
+    --qp-bear: #ef4444;
+    --qp-warn: #f59e0b;
+    --qp-blue: #38bdf8;
+    --qp-chart-grid: rgba(148, 163, 184, 0.08);
+    --qp-chart-axis: #768096;
+  }
+
+  [data-theme="tv-dark"] {
+    --qp-bg: #131722;
+    --qp-surface: #1e222d;
+    --qp-surface-2: #252a38;
+    --qp-surface-hover: #2a2e39;
+    --qp-border: #2a2e39;
+    --qp-border-strong: #363a45;
+    --qp-text: #d1d4dc;
+    --qp-text-secondary: #b2b5be;
+    --qp-text-muted: #787b86;
+    --qp-accent: #2962ff;
+    --qp-accent-contrast: #ffffff;
+    --qp-bull: #089981;
+    --qp-bear: #f23645;
+    --qp-warn: #ff9800;
+    --qp-blue: #2962ff;
+    --qp-chart-grid: rgba(209, 212, 220, 0.07);
+    --qp-chart-axis: #787b86;
+  }
+
+  [data-theme="light"] {
+    --qp-bg: #f4f6f9;
+    --qp-surface: #ffffff;
+    --qp-surface-2: #f8fafc;
+    --qp-surface-hover: #f1f5f9;
+    --qp-border: #e2e8f0;
+    --qp-border-strong: #cbd5e1;
+    --qp-text: #0f172a;
+    --qp-text-secondary: #334155;
+    --qp-text-muted: #64748b;
+    --qp-accent: #059669;
+    --qp-accent-contrast: #ffffff;
+    --qp-bull: #059669;
+    --qp-bear: #dc2626;
+    --qp-warn: #d97706;
+    --qp-blue: #2563eb;
+    --qp-chart-grid: rgba(15, 23, 42, 0.07);
+    --qp-chart-axis: #64748b;
+  }
+
+  html,
+  body {
+    background-color: var(--qp-bg);
+    color: var(--qp-text);
+    font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: 0.005em;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Custom sleek scrollbars for terminal panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--qp-border-strong);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--qp-text-muted);
+}
+
+/* Semantic surface utility helpers */
+.qp-bg {
+  background-color: var(--qp-bg);
+}
+.qp-surface {
+  background-color: var(--qp-surface);
+}
+.qp-surface-2 {
+  background-color: var(--qp-surface-2);
+}
+.qp-border {
+  border-color: var(--qp-border);
+}
+.qp-border-strong {
+  border-color: var(--qp-border-strong);
+}
+.qp-text {
+  color: var(--qp-text);
+}
+.qp-text-secondary {
+  color: var(--qp-text-secondary);
+}
+.qp-text-muted {
+  color: var(--qp-text-muted);
+}
+.qp-bull {
+  color: var(--qp-bull);
+}
+.qp-bear {
+  color: var(--qp-bear);
+}
+.qp-warn {
+  color: var(--qp-warn);
+}
+.qp-blue {
+  color: var(--qp-blue);
+}
