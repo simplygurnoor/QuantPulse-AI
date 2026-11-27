@@ -15,11 +15,14 @@ const ALLOWED_RANGES = new Set(["1D", "1W", "1M", "6M", "1Y", "3Y", "5Y", "MAX"]
 
 interface CacheEntry<T> {
   data: T;
+  cachedAt: number;
   expiresAt: number;
 }
 
-const quoteCache = new Map<string, CacheEntry<unknown>>();
-const newsCache = new Map<string, CacheEntry<unknown>>();
+const MARKET_CACHE_TTL_MS = 60 * 1000; // 60-second API rate-limit cache
+const quoteCache = new Map<string, CacheEntry<Record<string, unknown>>>();
+const newsCache = new Map<string, CacheEntry<Record<string, unknown>>>();
+const searchCache = new Map<string, CacheEntry<Record<string, unknown>>>();
 let fxCache: CacheEntry<Record<string, number>> | null = null;
 
 function safeParseServerJson<T = unknown>(raw: string | null | undefined): T | null {
@@ -175,10 +178,22 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: "1mb" }));
 
+  // Health & cache telemetry endpoint for connection monitoring
+  app.get("/api/health", (_req, res) => {
+    return res.json({
+      ok: true,
+      serverTime: Date.now(),
+      cacheTtlSeconds: MARKET_CACHE_TTL_MS / 1000,
+      cachedQuotes: quoteCache.size,
+      cachedNews: newsCache.size,
+    });
+  });
+
   // Live FX rates endpoint (USD base)
   app.get("/api/market/fx", async (_req, res) => {
     const now = Date.now();
     if (fxCache && fxCache.expiresAt > now) {
+      res.setHeader("X-Cache", "HIT");
       return res.json(fxCache.data);
     }
 
@@ -201,7 +216,8 @@ async function startServer() {
             INR: Number(json.rates.INR ?? fallbackRates.INR),
             EUR: Number(json.rates.EUR ?? fallbackRates.EUR),
           };
-          fxCache = { data: rates, expiresAt: now + 30 * 60 * 1000 };
+          fxCache = { data: rates, cachedAt: now, expiresAt: now + 30 * 60 * 1000 };
+          res.setHeader("X-Cache", "MISS");
           return res.json(rates);
         }
       }
@@ -209,15 +225,23 @@ async function startServer() {
       // Fall through to baseline FX rates
     }
 
-    fxCache = { data: fallbackRates, expiresAt: now + 10 * 60 * 1000 };
+    fxCache = { data: fallbackRates, cachedAt: now, expiresAt: now + 10 * 60 * 1000 };
     return res.json(fallbackRates);
   });
 
-  // Live Ticker Search Proxy (safe JSON parsing with graceful fallback)
+  // Live Ticker Search Proxy (60s rate-limit cache + safe JSON parsing)
   app.get("/api/market/search", async (req, res) => {
     const q = String(req.query.q || "").trim().slice(0, 40);
     if (!q || !/^[A-Za-z0-9.\-&\s]{1,40}$/.test(q)) {
       return res.json({ live: false, quotes: [] });
+    }
+
+    const cacheKey = q.toLowerCase();
+    const now = Date.now();
+    const cached = searchCache.get(cacheKey);
+    if (cached && cached.expiresAt > now) {
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
     }
 
     const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
@@ -238,6 +262,10 @@ async function startServer() {
       clearTimeout(timeout);
 
       if (!response.ok) {
+        if (cached) {
+          res.setHeader("X-Cache", "STALE");
+          return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
+        }
         return res.json({ live: false, quotes: [] });
       }
 
@@ -261,8 +289,15 @@ async function startServer() {
           exchange: item.exchDisp || "NASDAQ",
         }));
 
-      return res.json({ live: quotes.length > 0, quotes });
+      const data = { live: quotes.length > 0, quotes, cached: false, cachedAt: now };
+      searchCache.set(cacheKey, { data, cachedAt: now, expiresAt: now + MARKET_CACHE_TTL_MS });
+      res.setHeader("X-Cache", "MISS");
+      return res.json(data);
     } catch {
+      if (cached) {
+        res.setHeader("X-Cache", "STALE");
+        return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
+      }
       return res.json({ live: false, quotes: [] });
     }
   });
@@ -281,7 +316,8 @@ async function startServer() {
 
     const cached = quoteCache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
-      return res.json(cached.data);
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
     }
 
     const { yahooRange, interval } = mapRangeToYahoo(range);
@@ -303,6 +339,10 @@ async function startServer() {
       clearTimeout(timeout);
 
       if (!response.ok) {
+        if (cached) {
+          res.setHeader("X-Cache", "STALE");
+          return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
+        }
         return res.status(200).json({ live: false, symbol: rawSymbol, range });
       }
 
@@ -415,11 +455,18 @@ async function startServer() {
         low52w: meta?.fiftyTwoWeekLow ? Number(meta.fiftyTwoWeekLow.toFixed(2)) : undefined,
         volume: meta?.regularMarketVolume ?? bars[bars.length - 1].volume,
         bars,
+        cached: false,
+        cachedAt: now,
       };
 
-      quoteCache.set(cacheKey, { data, expiresAt: now + 3 * 60 * 1000 });
+      quoteCache.set(cacheKey, { data, cachedAt: now, expiresAt: now + MARKET_CACHE_TTL_MS });
+      res.setHeader("X-Cache", "MISS");
       return res.json(data);
     } catch {
+      if (cached) {
+        res.setHeader("X-Cache", "STALE");
+        return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
+      }
       return res.status(200).json({ live: false, symbol: rawSymbol, range });
     }
   });
@@ -434,7 +481,8 @@ async function startServer() {
     const now = Date.now();
     const cached = newsCache.get(rawSymbol);
     if (cached && cached.expiresAt > now) {
-      return res.json(cached.data);
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
     }
 
     const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(
@@ -454,6 +502,10 @@ async function startServer() {
       clearTimeout(timeout);
 
       if (!response.ok) {
+        if (cached) {
+          res.setHeader("X-Cache", "STALE");
+          return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
+        }
         return res.json({ live: false, items: [] });
       }
 
@@ -496,10 +548,15 @@ async function startServer() {
           };
         });
 
-      const data = { live: items.length > 0, items };
-      newsCache.set(rawSymbol, { data, expiresAt: now + 5 * 60 * 1000 });
+      const data = { live: items.length > 0, items, cached: false, cachedAt: now };
+      newsCache.set(rawSymbol, { data, cachedAt: now, expiresAt: now + MARKET_CACHE_TTL_MS });
+      res.setHeader("X-Cache", "MISS");
       return res.json(data);
     } catch {
+      if (cached) {
+        res.setHeader("X-Cache", "STALE");
+        return res.json({ ...cached.data, cached: true, cachedAt: cached.cachedAt });
+      }
       return res.json({ live: false, items: [] });
     }
   });

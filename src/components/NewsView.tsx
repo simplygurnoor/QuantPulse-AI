@@ -13,6 +13,7 @@ import { ArrowUpRight, CheckCircle2, XCircle } from "lucide-react";
 import { SECTORS } from "../data/stocksCatalog";
 import { STOCKS_CATALOG, useApp } from "../context/AppContext";
 import { convertAmount, CURRENCY_SYMBOLS, formatMoney, formatPercent } from "../lib/currency";
+import { formatDateTimeInTz } from "../lib/localization";
 import type { NewsCatalystItem, SectorId } from "../types/market";
 import { CompanyLogo } from "./CompanyLogo";
 
@@ -38,6 +39,8 @@ export const NewsView: React.FC = () => {
     selectStock,
     currency,
     fxRates,
+    timezone,
+    timeFormat,
     getStockMeta,
     getStockBars,
     getStockNews,
@@ -402,12 +405,7 @@ export const NewsView: React.FC = () => {
                         <span aria-hidden="true">·</span>
                         <span>{item.source}</span>
                         <span aria-hidden="true">·</span>
-                        <span>
-                          {new Date(item.publishedAt).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </span>
+                        <span>{formatDateTimeInTz(item.publishedAt, timezone, timeFormat, true)}</span>
                       </div>
 
                       <h3 className="text-sm font-semibold qp-text leading-snug">{item.title}</h3>

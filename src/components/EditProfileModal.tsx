@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Check, Copy, Upload, X } from "lucide-react";
 import { AVATAR_PRESETS, useApp } from "../context/AppContext";
+import { TIMEZONE_OPTIONS, type TimeFormatMode } from "../lib/localization";
 import type { CurrencyCode, PrimaryInvestorStyle } from "../types/market";
 
 const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
@@ -30,6 +31,11 @@ export const EditProfileModal: React.FC = () => {
     updateProfile,
     currency,
     setCurrency,
+    timezone,
+    setTimezone,
+    timeFormat,
+    setTimeFormat,
+    detectedTimezone,
     editProfileOpen,
     setEditProfileOpen,
     showToast,
@@ -42,6 +48,8 @@ export const EditProfileModal: React.FC = () => {
     profile.primaryInvestorStyle
   );
   const [preferredCurrency, setPreferredCurrency] = useState<CurrencyCode>(currency);
+  const [preferredTimezone, setPreferredTimezone] = useState<string>(timezone);
+  const [preferredTimeFormat, setPreferredTimeFormat] = useState<TimeFormatMode>(timeFormat);
   const [avatarPreview, setAvatarPreview] = useState<string>(profile.avatar);
   const [avatarScale, setAvatarScale] = useState<number>(1);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -56,11 +64,13 @@ export const EditProfileModal: React.FC = () => {
       setBio(profile.bio);
       setPrimaryStyle(profile.primaryInvestorStyle);
       setPreferredCurrency(currency);
+      setPreferredTimezone(timezone);
+      setPreferredTimeFormat(timeFormat);
       setAvatarPreview(profile.avatar);
       setAvatarScale(1);
       setUploadError(null);
     }
-  }, [editProfileOpen, profile, currency]);
+  }, [editProfileOpen, profile, currency, timezone, timeFormat]);
 
   if (!editProfileOpen) return null;
 
@@ -146,8 +156,10 @@ export const EditProfileModal: React.FC = () => {
       investorStyles: mergedStyles,
     });
     setCurrency(preferredCurrency);
+    setTimezone(preferredTimezone);
+    setTimeFormat(preferredTimeFormat);
     setEditProfileOpen(false);
-    showToast("Profile & preferences saved");
+    showToast("Profile & regional preferences saved");
   };
 
   return (
@@ -361,6 +373,50 @@ export const EditProfileModal: React.FC = () => {
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Regional Timezone & Clock Format Override */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium qp-text-secondary mb-1">
+                Display Timezone
+              </label>
+              <select
+                value={preferredTimezone}
+                onChange={(e) => setPreferredTimezone(e.target.value)}
+                className="w-full h-9 px-2.5 text-xs rounded-md border qp-border qp-surface-2 qp-text"
+              >
+                {!TIMEZONE_OPTIONS.some((t) => t.id === detectedTimezone) && (
+                  <option value={detectedTimezone}>Auto-Detected ({detectedTimezone})</option>
+                )}
+                {TIMEZONE_OPTIONS.map((tz) => (
+                  <option key={tz.id} value={tz.id}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium qp-text-secondary mb-1">
+                Clock Format
+              </label>
+              <div className="grid grid-cols-2 gap-1 p-0.5 h-9 rounded-md border qp-border qp-surface-2">
+                {(["12h", "24h"] as TimeFormatMode[]).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setPreferredTimeFormat(fmt)}
+                    className={`rounded text-xs font-mono font-medium ${
+                      preferredTimeFormat === fmt
+                        ? "qp-surface qp-text border qp-border"
+                        : "qp-text-muted hover:qp-text"
+                    }`}
+                  >
+                    {fmt}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

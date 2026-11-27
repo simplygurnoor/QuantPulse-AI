@@ -234,7 +234,7 @@ export interface CommunityIdea {
 
 export interface AppNotification {
   id: string;
-  type: "price_trigger" | "trade_update" | "community_mention" | "catalyst_alert";
+  type: "daily_brief" | "price_trigger" | "trade_update" | "community_mention" | "catalyst_alert";
   title: string;
   message: string;
   symbol?: string;
@@ -258,6 +258,19 @@ export interface IndicatorWeights {
   news: number;
 }
 
+export type ConnectionStatus = "live" | "cached" | "offline";
+
+export type AuthProviderType = "firebase-google" | "firebase-email" | "local";
+
+export interface AuthUserSession {
+  authId: string;
+  email: string;
+  displayName: string;
+  photoURL?: string;
+  provider: AuthProviderType;
+  emailVerified: boolean;
+}
+
 export interface UserProfile {
   uid: string;
   name: string;
@@ -270,6 +283,7 @@ export interface UserProfile {
   investorStyles: string[];
   weights: IndicatorWeights;
   alertPreferences: {
+    dailyBriefs: boolean;
     priceTriggers: boolean;
     tradeUpdates: boolean;
     communityMentions: boolean;

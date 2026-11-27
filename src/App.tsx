@@ -1,5 +1,8 @@
 import React from "react";
+import { Loader2, WifiOff } from "lucide-react";
 import { AppProvider, useApp } from "./context/AppContext";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { AuthGate } from "./components/AuthGate";
 import { TopBar } from "./components/TopBar";
 import { AICommandBar } from "./components/AICommandBar";
 import { WatchlistSidebar } from "./components/WatchlistSidebar";
@@ -22,11 +25,39 @@ const MOBILE_TABS: Array<{ id: AppView; label: string }> = [
 ];
 
 const WorkspaceShell: React.FC = () => {
-  const { activeView, setActiveView, toastMessage } = useApp();
+  const { authUser, authLoading, activeView, setActiveView, toastMessage, connectionStatus } = useApp();
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen qp-bg qp-text flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-xs qp-text-muted">
+          <Loader2 className="w-6 h-6 animate-spin qp-bull" />
+          <span className="font-mono">Initializing QuantPulse AI session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return <AuthGate />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col qp-bg qp-text">
       <TopBar />
+
+      {connectionStatus === "offline" && (
+        <div
+          role="status"
+          className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-300 flex items-center justify-center gap-2"
+        >
+          <WifiOff className="w-3.5 h-3.5 shrink-0" />
+          <span>
+            You are currently offline — displaying cached quotes, charts, and local portfolio data. Changes will resume syncing when reconnected.
+          </span>
+        </div>
+      )}
+
       <AICommandBar />
 
       {/* Mobile / Tablet Compact Navigation Strip */}
@@ -92,8 +123,10 @@ const WorkspaceShell: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <WorkspaceShell />
-    </AppProvider>
+    <ErrorBoundary>
+      <AppProvider>
+        <WorkspaceShell />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

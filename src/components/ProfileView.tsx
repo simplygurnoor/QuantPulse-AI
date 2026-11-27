@@ -5,7 +5,11 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Download,
+  FileJson,
   FolderOpen,
+  Globe,
+  LogOut,
   SlidersHorizontal,
   Trash2,
   UserCog,
@@ -13,7 +17,14 @@ import {
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { convertAmount, formatMoney } from "../lib/currency";
-import type { RiskTolerance } from "../types/market";
+import { exportAccountBackupJson, exportPortfolioAndTradesCsv } from "../lib/exportData";
+import {
+  formatDateInTz,
+  getShortTimezoneLabel,
+  TIMEZONE_OPTIONS,
+  type TimeFormatMode,
+} from "../lib/localization";
+import type { CurrencyCode, RiskTolerance } from "../types/market";
 import { CompanyLogo } from "./CompanyLogo";
 
 const RISK_LEVELS: RiskTolerance[] = ["Conservative", "Moderate", "Aggressive"];
@@ -21,10 +32,13 @@ const RISK_LEVELS: RiskTolerance[] = ["Conservative", "Moderate", "Aggressive"];
 export const ProfileView: React.FC = () => {
   const {
     profile,
+    authUser,
+    signOutUser,
     updateProfile,
     setEditProfileOpen,
     portfolio,
     trades,
+    watchlist,
     savedLayouts,
     applyLayout,
     deleteLayout,
@@ -33,7 +47,13 @@ export const ProfileView: React.FC = () => {
     togglePriceAlert,
     removePriceAlert,
     currency,
+    setCurrency,
     fxRates,
+    timezone,
+    setTimezone,
+    timeFormat,
+    setTimeFormat,
+    detectedTimezone,
     selectStock,
     getStockMeta,
     showToast,
@@ -129,15 +149,25 @@ export const ProfileView: React.FC = () => {
           </div>
 
           <div className="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-4 shrink-0">
-            <button
-              type="button"
-              onClick={() => setEditProfileOpen(true)}
-              className="h-9 px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
-              style={{ backgroundColor: "var(--qp-accent)", color: "var(--qp-accent-contrast)" }}
-            >
-              <UserCog className="w-4 h-4" />
-              Edit Profile & Avatar
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEditProfileOpen(true)}
+                className="h-9 px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap"
+                style={{ backgroundColor: "var(--qp-accent)", color: "var(--qp-accent-contrast)" }}
+              >
+                <UserCog className="w-4 h-4" />
+                Edit Profile & Avatar
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOutUser()}
+                className="h-9 px-3.5 rounded-lg border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] text-xs font-medium qp-bear flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Log Out
+              </button>
+            </div>
 
             {/* Real Zero-State / User-Tracked Stats */}
             <div className="grid grid-cols-3 gap-5 font-mono text-left lg:text-right">
@@ -167,6 +197,136 @@ export const ProfileView: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Regional Localization & Data Backup Controls */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <section className="xl:col-span-7 rounded-lg border qp-border qp-surface p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b qp-border">
+            <div className="flex items-center gap-2">
+              <Globe className="w-4 h-4 qp-bull" />
+              <div>
+                <h2 className="font-display font-bold text-base qp-text">
+                  Regional Localization (Timezone & Currency)
+                </h2>
+                <p className="text-xs qp-text-muted">
+                  Auto-detected system region: <span className="font-mono qp-text-secondary">{detectedTimezone}</span> · Override anytime.
+                </p>
+              </div>
+            </div>
+            <span className="font-mono text-[11px] qp-bull">
+              Active: {getShortTimezoneLabel(timezone)} · {currency}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label className="block text-xs font-medium qp-text-secondary mb-1">
+                Display Timezone
+              </label>
+              <select
+                value={timezone}
+                onChange={(e) => {
+                  setTimezone(e.target.value);
+                  showToast(`Timezone updated to ${e.target.value}`);
+                }}
+                className="w-full h-9 px-2.5 text-xs rounded-md border qp-border qp-surface-2 qp-text"
+              >
+                {!TIMEZONE_OPTIONS.some((t) => t.id === detectedTimezone) && (
+                  <option value={detectedTimezone}>Auto-Detected ({detectedTimezone})</option>
+                )}
+                {TIMEZONE_OPTIONS.map((tz) => (
+                  <option key={tz.id} value={tz.id}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium qp-text-secondary mb-1">
+                Preferred Currency
+              </label>
+              <select
+                value={currency}
+                onChange={(e) => {
+                  setCurrency(e.target.value as CurrencyCode);
+                  showToast(`Display currency set to ${e.target.value}`);
+                }}
+                className="w-full h-9 px-2.5 text-xs font-mono rounded-md border qp-border qp-surface-2 qp-text"
+              >
+                <option value="USD">USD ($) — US Dollar</option>
+                <option value="INR">INR (₹) — Indian Rupee</option>
+                <option value="EUR">EUR (€) — Euro</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium qp-text-secondary mb-1">
+                Clock Format
+              </label>
+              <div className="grid grid-cols-2 gap-1 p-0.5 h-9 rounded-md border qp-border qp-surface-2">
+                {(["12h", "24h"] as TimeFormatMode[]).map((fmt) => (
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => setTimeFormat(fmt)}
+                    className={`rounded text-xs font-mono font-medium transition-colors ${
+                      timeFormat === fmt ? "qp-surface qp-text border qp-border" : "qp-text-muted hover:qp-text"
+                    }`}
+                  >
+                    {fmt === "12h" ? "12-Hour" : "24-Hour"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="xl:col-span-5 rounded-lg border qp-border qp-surface p-5 flex flex-col justify-between gap-4">
+          <div className="pb-3 border-b qp-border">
+            <h2 className="font-display font-bold text-base qp-text">
+              Account Backup & Data Export
+            </h2>
+            <p className="text-xs qp-text-muted mt-0.5">
+              Download your isolated holdings, trade ledger, and preferences anytime ({authUser?.provider === "firebase-google" ? "Cloud Synced" : "Local Isolated Store"}).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                exportPortfolioAndTradesCsv(profile, portfolio, trades);
+                showToast("Exported portfolio & trade ledger CSV");
+              }}
+              className="flex-1 h-9 px-3.5 rounded-lg border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] text-xs font-semibold qp-text inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <Download className="w-3.5 h-3.5 qp-bull" />
+              Export Trades CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                exportAccountBackupJson({
+                  exportedAt: new Date().toISOString(),
+                  profile,
+                  currency,
+                  timezone,
+                  watchlist,
+                  portfolio,
+                  trades,
+                  priceAlerts,
+                  savedLayouts,
+                });
+                showToast("Downloaded full JSON account backup");
+              }}
+              className="flex-1 h-9 px-3.5 rounded-lg border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] text-xs font-semibold qp-text inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <FileJson className="w-3.5 h-3.5 qp-blue" />
+              Backup Account JSON
+            </button>
+          </div>
+        </section>
+      </div>
 
       {/* Model Calibration & Saved Workspaces */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
@@ -301,10 +461,10 @@ export const ProfileView: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               {(
                 [
-                  { key: "priceTriggers", label: "Price Trigger Crossovers" },
+                  { key: "dailyBriefs", label: "Daily Watchlist AI Briefs" },
+                  { key: "priceTriggers", label: "Price & ±2% Trigger Crossovers" },
                   { key: "catalystAlerts", label: "Breaking News Catalysts" },
                   { key: "tradeUpdates", label: "Trade & Paper-Trade Updates" },
-                  { key: "communityMentions", label: "Community Mentions & Replies" },
                 ] as const
               ).map((pref) => (
                 <label
@@ -422,11 +582,7 @@ export const ProfileView: React.FC = () => {
                       className="hover:bg-[var(--qp-surface-2)] cursor-pointer transition-colors"
                     >
                       <td className="py-2.5 px-4 font-mono qp-text-muted">
-                        {new Date(row.timestamp).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "2-digit",
-                        })}
+                        {formatDateInTz(row.timestamp, timezone, true)}
                       </td>
                       <td className="py-2.5 px-3 font-mono font-semibold qp-text">{row.symbol}</td>
                       <td className="py-2.5 px-3">

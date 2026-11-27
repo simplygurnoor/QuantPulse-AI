@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Database,
+  Download,
+  FileJson,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -11,6 +13,8 @@ import {
 } from "lucide-react";
 import { STOCKS_CATALOG, useApp } from "../context/AppContext";
 import { convertAmount, CURRENCY_SYMBOLS, formatMoney, formatPercent } from "../lib/currency";
+import { exportAccountBackupJson, exportPortfolioAndTradesCsv } from "../lib/exportData";
+import { formatDateTimeInTz } from "../lib/localization";
 import { CompanyLogo } from "./CompanyLogo";
 
 const DONUT_COLORS = ["#10b981", "#3b82f6", "#f59e0b", "#8b5cf6", "#06b6d4", "#ec4899", "#f97316"];
@@ -26,6 +30,11 @@ export const PortfolioView: React.FC = () => {
     profile,
     currency,
     fxRates,
+    timezone,
+    timeFormat,
+    watchlist,
+    priceAlerts,
+    savedLayouts,
     selectStock,
     getStockMeta,
     getStockSignal,
@@ -238,6 +247,42 @@ export const PortfolioView: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              exportPortfolioAndTradesCsv(profile, portfolio, trades);
+              showToast("Exported portfolio & trade ledger as CSV");
+            }}
+            className="h-9 px-3 rounded-lg border qp-border qp-surface hover:bg-[var(--qp-surface-hover)] text-xs font-medium qp-text-secondary flex items-center gap-1.5 whitespace-nowrap"
+            title="Download Portfolio & Trade History as CSV"
+          >
+            <Download className="w-3.5 h-3.5 qp-bull" />
+            Export CSV
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              exportAccountBackupJson({
+                exportedAt: new Date().toISOString(),
+                profile,
+                currency,
+                timezone,
+                watchlist,
+                portfolio,
+                trades,
+                priceAlerts,
+                savedLayouts,
+              });
+              showToast("Downloaded full account backup JSON");
+            }}
+            className="h-9 px-3 rounded-lg border qp-border qp-surface hover:bg-[var(--qp-surface-hover)] text-xs font-medium qp-text-secondary flex items-center gap-1.5 whitespace-nowrap"
+            title="Download full JSON backup"
+          >
+            <FileJson className="w-3.5 h-3.5 qp-blue" />
+            Backup JSON
+          </button>
+
           {portfolio.length === 0 ? (
             <button
               type="button"
@@ -254,7 +299,7 @@ export const PortfolioView: React.FC = () => {
               className="h-9 px-3 rounded-lg border qp-border qp-surface hover:bg-[var(--qp-surface-hover)] text-xs font-medium qp-text-muted hover:qp-bear flex items-center gap-1.5 whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Reset to $0.00
+              Reset to 0.00
             </button>
           )}
 
@@ -713,13 +758,8 @@ export const PortfolioView: React.FC = () => {
                   const meta = getStockMeta(tr.symbol);
                   return (
                     <tr key={tr.id} className="hover:bg-[var(--qp-surface-2)]">
-                      <td className="py-2.5 px-4 font-mono qp-text-muted">
-                        {new Date(tr.timestamp).toLocaleString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                      <td className="py-2.5 px-4 font-mono qp-text-muted whitespace-nowrap">
+                        {formatDateTimeInTz(tr.timestamp, timezone, timeFormat, true)}
                       </td>
                       <td className="py-2.5 px-3 font-mono font-semibold qp-text">{tr.symbol}</td>
                       <td

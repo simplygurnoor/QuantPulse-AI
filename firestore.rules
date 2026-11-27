@@ -1,0 +1,301 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isValidTicker(sym) {
+      return sym is string && sym.size() >= 1 && sym.size() <= 16 && sym.matches('^[A-Z0-9.\\-\\^]{1,15}$');
+    }
+
+    function isValidWeights(w) {
+      return w is map
+        && w.keys().hasAll(['momentum', 'volume', 'trend', 'news'])
+        && w.keys().hasOnly(['momentum', 'volume', 'trend', 'news'])
+        && w.momentum is number && w.momentum >= 0 && w.momentum <= 100
+        && w.volume is number && w.volume >= 0 && w.volume <= 100
+        && w.trend is number && w.trend >= 0 && w.trend <= 100
+        && w.news is number && w.news >= 0 && w.news <= 100;
+    }
+
+    function isValidAlertPreferences(p) {
+      return p is map
+        && p.keys().hasAll(['priceTriggers', 'tradeUpdates', 'communityMentions', 'catalystAlerts', 'dailyBriefs'])
+        && p.keys().hasOnly(['priceTriggers', 'tradeUpdates', 'communityMentions', 'catalystAlerts', 'dailyBriefs'])
+        && p.priceTriggers is bool
+        && p.tradeUpdates is bool
+        && p.communityMentions is bool
+        && p.catalystAlerts is bool
+        && p.dailyBriefs is bool;
+    }
+
+    function isValidWatchlist(listVal) {
+      return listVal is list
+        && listVal.size() <= 40
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 16));
+    }
+
+    // Validation Blueprints
+    function isValidUserAccount(data) {
+      return data.keys().hasAll([
+          'ownerId', 'displayUid', 'name', 'handle', 'bio', 'email', 'avatarUrl',
+          'riskTolerance', 'primaryInvestorStyle', 'theme', 'currency',
+          'timezone', 'timeFormat', 'watchlist', 'weights', 'alertPreferences',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayUid', 'name', 'handle', 'bio', 'email', 'avatarUrl',
+          'riskTolerance', 'primaryInvestorStyle', 'theme', 'currency',
+          'timezone', 'timeFormat', 'watchlist', 'weights', 'alertPreferences',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.displayUid is string && data.displayUid.size() >= 9 && data.displayUid.size() <= 20 && data.displayUid.matches('^QP-[0-9]{6}$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 36
+        && data.bio is string && data.bio.size() <= 240
+        && data.email is string && data.email.size() <= 120
+        && data.avatarUrl is string && data.avatarUrl.size() <= 512
+        && data.riskTolerance in ['Conservative', 'Moderate', 'Aggressive']
+        && data.primaryInvestorStyle in ['Long-Term Investor', 'Swing Trader', 'Intraday']
+        && data.theme in ['dark-slate', 'midnight-oled', 'tv-dark', 'light']
+        && data.currency in ['USD', 'INR', 'EUR']
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64
+        && data.timeFormat in ['12h', '24h']
+        && isValidWatchlist(data.watchlist)
+        && isValidWeights(data.weights)
+        && isValidAlertPreferences(data.alertPreferences)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHolding(data) {
+      return data.keys().hasAll(['ownerId', 'symbol', 'shares', 'avgBuyPriceNative', 'addedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'symbol', 'shares', 'avgBuyPriceNative', 'addedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidTicker(data.symbol)
+        && data.shares is number && data.shares > 0 && data.shares <= 100000000
+        && data.avgBuyPriceNative is number && data.avgBuyPriceNative > 0 && data.avgBuyPriceNative <= 100000000
+        && data.addedAt is string && data.addedAt.size() >= 4 && data.addedAt.size() <= 32
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrade(data) {
+      return data.keys().hasAll(['ownerId', 'symbol', 'side', 'shares', 'priceNative', 'totalNative', 'orderType', 'timestamp', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'symbol', 'side', 'shares', 'priceNative', 'totalNative', 'orderType', 'realizedPnlNative', 'timestamp', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidTicker(data.symbol)
+        && data.side in ['BUY', 'SELL']
+        && data.shares is number && data.shares > 0 && data.shares <= 100000000
+        && data.priceNative is number && data.priceNative > 0 && data.priceNative <= 100000000
+        && data.totalNative is number && data.totalNative > 0 && data.totalNative <= 1000000000000
+        && data.orderType in ['Paper Trade', 'Logged Trade']
+        && (!('realizedPnlNative' in data) || data.realizedPnlNative is number)
+        && data.timestamp is string && data.timestamp.size() >= 4 && data.timestamp.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPriceAlert(data) {
+      return data.keys().hasAll(['ownerId', 'symbol', 'condition', 'targetPriceNative', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'symbol', 'condition', 'targetPriceNative', 'active', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidTicker(data.symbol)
+        && data.condition in ['above', 'below']
+        && data.targetPriceNative is number && data.targetPriceNative > 0 && data.targetPriceNative <= 100000000
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'title', 'message', 'timestamp', 'read', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'type', 'title', 'message', 'symbol', 'timestamp', 'read', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.type in ['daily_brief', 'price_trigger', 'trade_update', 'community_mention', 'catalyst_alert']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 400
+        && (!('symbol' in data) || (data.symbol is string && data.symbol.size() <= 16))
+        && data.timestamp is string && data.timestamp.size() >= 4 && data.timestamp.size() <= 40
+        && data.read is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId} (PII strictly owner-only, list forbidden)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().displayUid == existing().displayUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Profile Identity
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'handle', 'bio', 'avatarUrl', 'primaryInvestorStyle', 'currency', 'timezone', 'timeFormat', 'updatedAt']) ||
+          // Action: Update Watchlist
+          incoming().diff(existing()).affectedKeys().hasOnly(['watchlist', 'updatedAt']) ||
+          // Action: Update Theme / Currency / Localization
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'currency', 'timezone', 'timeFormat', 'updatedAt']) ||
+          // Action: Update Model Calibration & Alert Preferences
+          incoming().diff(existing()).affectedKeys().hasOnly(['riskTolerance', 'weights', 'alertPreferences', 'updatedAt']) ||
+          // Action: Full Account Settings Sync
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'handle', 'bio', 'avatarUrl', 'riskTolerance', 'primaryInvestorStyle', 'theme', 'currency', 'timezone', 'timeFormat', 'watchlist', 'weights', 'alertPreferences', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      // Subcollection: /users/{userId}/holdings/{holdingId}
+      match /holdings/{holdingId} {
+        allow get: if isValidId(userId) && isValidId(holdingId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(holdingId)
+          && isOwner(userId)
+          && isValidHolding(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(holdingId)
+          && isOwner(userId)
+          && isValidHolding(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().symbol == existing().symbol
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['shares', 'avgBuyPriceNative', 'updatedAt'])
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(holdingId) && isOwner(userId) && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/trades/{tradeId} (Immutable Ledger)
+      match /trades/{tradeId} {
+        allow get: if isValidId(userId) && isValidId(tradeId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(tradeId)
+          && isOwner(userId)
+          && isValidTrade(incoming())
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(tradeId) && isOwner(userId) && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/alerts/{alertId}
+      match /alerts/{alertId} {
+        allow get: if isValidId(userId) && isValidId(alertId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isOwner(userId)
+          && isValidPriceAlert(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(alertId)
+          && isOwner(userId)
+          && isValidPriceAlert(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().symbol == existing().symbol
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['active', 'targetPriceNative', 'condition', 'updatedAt'])
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(alertId) && isOwner(userId) && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/notifications/{notificationId}
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && isOwner(userId)
+          && isValidNotification(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(notificationId)
+          && isOwner(userId)
+          && isValidNotification(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+          && parentUserExists(userId);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(notificationId) && isOwner(userId) && parentUserExists(userId);
+      }
+    }
+  }
+}

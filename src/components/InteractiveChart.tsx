@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { convertAmount, CURRENCY_SYMBOLS, formatMoney } from "../lib/currency";
+import { getShortTimezoneLabel } from "../lib/localization";
 import type {
   ChartDrawing,
   DrawingTool,
@@ -131,6 +132,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
   const {
     currency,
     fxRates,
+    timezone,
     timeframe,
     setTimeframe,
     forecastHorizon,
@@ -1122,7 +1124,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
               )}
             </div>
             <span>
-              Drawings: {tickerDrawings.length} · Currency: {currency}
+              Drawings: {tickerDrawings.length} · Currency: {currency} · TZ: {getShortTimezoneLabel(timezone)}
             </span>
           </div>
 

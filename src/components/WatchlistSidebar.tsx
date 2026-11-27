@@ -43,6 +43,7 @@ export const WatchlistSidebar: React.FC = () => {
     selectStock,
     currency,
     fxRates,
+    tickFlashMap,
     getStockMeta,
     getStockBars,
     getStockSignal,
@@ -157,7 +158,15 @@ export const WatchlistSidebar: React.FC = () => {
               </div>
 
               <div className="mt-1.5 flex items-center justify-between text-xs">
-                <span className="font-mono font-medium qp-text">
+                <span
+                  className={`font-mono font-medium rounded px-1 -mx-1 transition-colors duration-500 ${
+                    tickFlashMap[sym] === "up"
+                      ? "bg-emerald-500/20 qp-bull"
+                      : tickFlashMap[sym] === "down"
+                      ? "bg-red-500/20 qp-bear"
+                      : "qp-text"
+                  }`}
+                >
                   {formatMoney(meta.basePrice, meta.nativeCurrency, currency, fxRates)}
                 </span>
                 <div className="flex items-center gap-2">

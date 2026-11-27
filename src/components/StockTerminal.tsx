@@ -5,6 +5,7 @@ import {
   BookmarkCheck,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
   Loader2,
   RefreshCw,
   Star,
@@ -14,6 +15,8 @@ import {
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
 import { convertAmount, CURRENCY_SYMBOLS, formatMoney, formatPercent } from "../lib/currency";
+import { formatDateTimeInTz } from "../lib/localization";
+import { getExchangeGroupForSymbol, getMarketSessionStatus } from "../lib/marketHours";
 import { safeFetchJson } from "../lib/safeJson";
 import { CompanyLogo } from "./CompanyLogo";
 import { InteractiveChart } from "./InteractiveChart";
@@ -30,6 +33,10 @@ export const StockTerminal: React.FC = () => {
     selectedSymbol,
     currency,
     fxRates,
+    timezone,
+    timeFormat,
+    marketNow,
+    tickFlashMap,
     watchlist,
     toggleWatchlist,
     timeframe,
@@ -53,6 +60,13 @@ export const StockTerminal: React.FC = () => {
   const inWatchlist = watchlist.includes(stock.symbol);
   const up = stock.dayChangePct >= 0;
   const isBullSignal = signal.directionalBias === "Bullish";
+  const tickFlash = tickFlashMap[stock.symbol];
+
+  const exchangeGroup = getExchangeGroupForSymbol(stock.symbol);
+  const marketSession = useMemo(
+    () => getMarketSessionStatus(exchangeGroup, timezone, timeFormat, marketNow),
+    [exchangeGroup, timezone, timeFormat, marketNow]
+  );
 
   // Owned position in this ticker (real user state)
   const ownedHolding = useMemo(
@@ -215,6 +229,35 @@ export const StockTerminal: React.FC = () => {
         <span className="font-mono text-[11px] qp-text-muted">/stock/{stock.symbol}</span>
       </div>
 
+      {/* Live Exchange Open / Closed Status Banner */}
+      <div
+        className={`rounded-lg border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
+          marketSession.isOpen
+            ? "border-emerald-500/30 bg-emerald-500/8"
+            : "border-amber-500/30 bg-amber-500/8"
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="relative flex h-2.5 w-2.5 shrink-0">
+            {marketSession.isOpen && (
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            )}
+            <span
+              className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+                marketSession.isOpen ? "bg-emerald-500" : "bg-amber-400"
+              }`}
+            />
+          </span>
+          <span className={`font-semibold ${marketSession.isOpen ? "qp-bull" : "qp-warn"}`}>
+            {marketSession.exchangeGroup} · {marketSession.statusLabel}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 qp-text-secondary">
+          <Clock className="w-3.5 h-3.5 qp-text-muted shrink-0" />
+          <span>{marketSession.nextEventBanner}</span>
+        </div>
+      </div>
+
       {/* Stock Terminal Identity Header */}
       <div className="rounded-lg border qp-border qp-surface p-4 sm:p-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -258,7 +301,15 @@ export const StockTerminal: React.FC = () => {
 
           <div className="flex flex-wrap items-center justify-between lg:justify-end gap-5">
             <div className="text-left lg:text-right">
-              <div className="font-mono font-bold text-2xl sm:text-3xl tracking-tight qp-text">
+              <div
+                className={`font-mono font-bold text-2xl sm:text-3xl tracking-tight rounded px-1.5 -mx-1.5 transition-colors duration-500 ${
+                  tickFlash === "up"
+                    ? "bg-emerald-500/20 qp-bull"
+                    : tickFlash === "down"
+                    ? "bg-red-500/20 qp-bear"
+                    : "qp-text"
+                }`}
+              >
                 {formatMoney(stock.basePrice, stock.nativeCurrency, currency, fxRates)}
               </div>
               <div className="flex items-center lg:justify-end gap-2 text-xs font-mono mt-0.5">
@@ -801,12 +852,7 @@ export const StockTerminal: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2 text-xs qp-text-muted">
                     <span className="font-medium qp-text-secondary">{item.source}</span>
                     <span aria-hidden="true">·</span>
-                    <span>
-                      {new Date(item.publishedAt).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                      })}
-                    </span>
+                    <span>{formatDateTimeInTz(item.publishedAt, timezone, timeFormat, true)}</span>
                     <span aria-hidden="true">·</span>
                     <span
                       className={`font-mono font-semibold ${

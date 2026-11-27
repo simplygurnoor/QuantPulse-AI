@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Briefcase,
+  Clock,
   Flame,
   Newspaper,
   ShieldCheck,
@@ -11,6 +12,8 @@ import {
 import { SECTORS } from "../data/stocksCatalog";
 import { STOCKS_CATALOG, useApp } from "../context/AppContext";
 import { convertAmount, formatMoney, formatPercent } from "../lib/currency";
+import { formatClockInTz, formatDateTimeInTz } from "../lib/localization";
+import { getMarketSessionStatus } from "../lib/marketHours";
 import type { SectorId } from "../types/market";
 import { CompanyLogo } from "./CompanyLogo";
 
@@ -50,6 +53,10 @@ export const HomeFeedView: React.FC = () => {
   const {
     currency,
     fxRates,
+    timezone,
+    timeFormat,
+    marketNow,
+    tickFlashMap,
     selectStock,
     setActiveView,
     getStockMeta,
@@ -63,6 +70,15 @@ export const HomeFeedView: React.FC = () => {
 
   const [pickTab, setPickTab] = useState<PickTab>("movers");
   const [selectedSector, setSelectedSector] = useState<SectorId | "ALL">("ALL");
+
+  const indiaSession = useMemo(
+    () => getMarketSessionStatus("NSE/BSE", timezone, timeFormat, marketNow),
+    [timezone, timeFormat, marketNow]
+  );
+  const usSession = useMemo(
+    () => getMarketSessionStatus("NYSE/NASDAQ", timezone, timeFormat, marketNow),
+    [timezone, timeFormat, marketNow]
+  );
 
   const enrichedStocks = useMemo(() => {
     return STOCKS_CATALOG.map((item) => {
@@ -125,12 +141,37 @@ export const HomeFeedView: React.FC = () => {
       <section className="rounded-lg border qp-border qp-surface p-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div>
-            <div className="flex items-center gap-2 text-xs qp-text-muted">
-              <span>Global Market Discovery</span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs qp-text-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    indiaSession.isOpen ? "bg-emerald-500 animate-pulse" : "bg-amber-400"
+                  }`}
+                />
+                <span className="font-medium qp-text-secondary">NSE/BSE:</span>{" "}
+                <span className={indiaSession.isOpen ? "qp-bull font-medium" : "qp-warn"}>
+                  {indiaSession.statusLabel}
+                </span>
+              </span>
               <span aria-hidden="true">·</span>
-              <span>NASDAQ · NYSE · NSE · BSE</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    usSession.isOpen ? "bg-emerald-500 animate-pulse" : "bg-amber-400"
+                  }`}
+                />
+                <span className="font-medium qp-text-secondary">NYSE/NASDAQ:</span>{" "}
+                <span className={usSession.isOpen ? "qp-bull font-medium" : "qp-warn"}>
+                  {usSession.statusLabel}
+                </span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono inline-flex items-center gap-1 qp-text-secondary">
+                <Clock className="w-3 h-3 qp-text-muted" />
+                {formatClockInTz(marketNow, timezone, timeFormat)}
+              </span>
             </div>
-            <h1 className="font-display font-bold text-2xl sm:text-3xl tracking-tight qp-text mt-1">
+            <h1 className="font-display font-bold text-2xl sm:text-3xl tracking-tight qp-text mt-1.5">
               Market Pulse & AI Conviction Feed
             </h1>
             <p className="text-sm qp-text-muted mt-1 max-w-2xl">
@@ -245,7 +286,15 @@ export const HomeFeedView: React.FC = () => {
 
                 <div className="flex items-end justify-between gap-3">
                   <div>
-                    <div className="font-mono font-bold text-lg qp-text">
+                    <div
+                      className={`font-mono font-bold text-lg rounded px-1 -mx-1 transition-colors duration-500 ${
+                        tickFlashMap[meta.symbol] === "up"
+                          ? "bg-emerald-500/20 qp-bull"
+                          : tickFlashMap[meta.symbol] === "down"
+                          ? "bg-red-500/20 qp-bear"
+                          : "qp-text"
+                      }`}
+                    >
                       {formatMoney(meta.basePrice, meta.nativeCurrency, currency, fxRates)}
                     </div>
                     <div
@@ -401,8 +450,18 @@ export const HomeFeedView: React.FC = () => {
                       <td className="py-2.5 px-3">
                         <CardSparkline values={spark} positive={up} />
                       </td>
-                      <td className="py-2.5 px-3 font-mono font-medium qp-text text-right">
-                        {formatMoney(meta.basePrice, meta.nativeCurrency, currency, fxRates)}
+                      <td className="py-2.5 px-3 font-mono font-medium text-right">
+                        <span
+                          className={`rounded px-1 transition-colors duration-500 ${
+                            tickFlashMap[meta.symbol] === "up"
+                              ? "bg-emerald-500/20 qp-bull"
+                              : tickFlashMap[meta.symbol] === "down"
+                              ? "bg-red-500/20 qp-bear"
+                              : "qp-text"
+                          }`}
+                        >
+                          {formatMoney(meta.basePrice, meta.nativeCurrency, currency, fxRates)}
+                        </span>
                       </td>
                       <td
                         className={`py-2.5 px-3 font-mono text-right ${up ? "qp-bull" : "qp-bear"}`}
@@ -483,6 +542,8 @@ export const HomeFeedView: React.FC = () => {
                       <span className="font-mono font-bold qp-text">{item.ticker}</span>
                       <span aria-hidden="true">·</span>
                       <span>{item.source}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatDateTimeInTz(item.publishedAt, timezone, timeFormat, true)}</span>
                       <span aria-hidden="true">·</span>
                       <span
                         className={`font-mono font-semibold ${
