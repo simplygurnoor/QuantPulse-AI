@@ -223,7 +223,7 @@ export const PortfolioView: React.FC = () => {
   const sym = CURRENCY_SYMBOLS[currency];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Portfolio Header reflecting live user avatar, name, and Unique ID */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
@@ -392,8 +392,8 @@ export const PortfolioView: React.FC = () => {
       )}
 
       {/* Zero-State / Real KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-lg border qp-border qp-surface p-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+        <div className="rounded-lg border qp-border qp-surface p-5 sm:p-6">
           <div className="text-xs qp-text-muted">Total Invested</div>
           <div className="font-mono font-bold text-2xl qp-text mt-1">
             {formatMoney(totals.totalInvested, currency, currency, fxRates)}
@@ -403,7 +403,7 @@ export const PortfolioView: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-lg border qp-border qp-surface p-4">
+        <div className="rounded-lg border qp-border qp-surface p-5 sm:p-6">
           <div className="text-xs qp-text-muted">Total P&L</div>
           <div
             className={`font-mono font-bold text-2xl mt-1 ${
@@ -425,7 +425,7 @@ export const PortfolioView: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-lg border qp-border qp-surface p-4">
+        <div className="rounded-lg border qp-border qp-surface p-5 sm:p-6">
           <div className="text-xs qp-text-muted">Today's Live Change</div>
           <div
             className={`font-mono font-bold text-2xl mt-1 ${
@@ -441,7 +441,7 @@ export const PortfolioView: React.FC = () => {
           </div>
         </div>
 
-        <div className="rounded-lg border qp-border qp-surface p-4">
+        <div className="rounded-lg border qp-border qp-surface p-5 sm:p-6">
           <div className="text-xs qp-text-muted">Active Trades & Positions</div>
           <div className="font-mono font-bold text-2xl qp-text mt-1">{trades.length}</div>
           <div className="text-xs qp-text-muted mt-1">
@@ -451,8 +451,8 @@ export const PortfolioView: React.FC = () => {
       </div>
 
       {/* Allocation Donut + AI Risk & Rebalance Alerts */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-5 rounded-lg border qp-border qp-surface p-5 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
+        <section className="lg:col-span-5 rounded-lg border qp-border qp-surface p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-display font-bold text-base qp-text">Asset Allocation</h2>
             <div className="flex items-center p-0.5 rounded-md border qp-border qp-surface-2 text-[11px]">
@@ -546,7 +546,7 @@ export const PortfolioView: React.FC = () => {
         </section>
 
         {/* AI Risk & Rebalance Alerts */}
-        <section className="lg:col-span-7 rounded-lg border qp-border qp-surface p-5 space-y-4">
+        <section className="lg:col-span-7 rounded-lg border qp-border qp-surface p-5 sm:p-6 space-y-4">
           <div>
             <h2 className="font-display font-bold text-base qp-text">
               AI Risk & Rebalance Alerts
@@ -612,7 +612,7 @@ export const PortfolioView: React.FC = () => {
             <p className="text-xs qp-text-muted max-w-md mx-auto">
               Buy or paper-trade any stock from its Stock Terminal or click "Log / Simulate Trade" above to begin tracking real live P&L.
             </p>
-            <div className="flex items-center justify-center gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => setAdding(true)}

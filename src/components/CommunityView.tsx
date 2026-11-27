@@ -1,25 +1,33 @@
 import React, { useMemo, useState } from "react";
 import {
   ArrowUpRight,
+  Cloud,
   MessageSquare,
   Plus,
   Send,
   ThumbsUp,
+  Trash2,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import { STOCKS_CATALOG, useApp } from "../context/AppContext";
 import { convertAmount, CURRENCY_SYMBOLS, formatMoney } from "../lib/currency";
+import { formatDateInTz, formatDateTimeInTz } from "../lib/localization";
 import { CompanyLogo } from "./CompanyLogo";
 
 export const CommunityView: React.FC = () => {
   const {
     communityIdeas,
+    communityLiveSynced,
     publishIdea,
     toggleUpvoteIdea,
     addIdeaComment,
+    deleteCommunityIdea,
+    authUser,
     profile,
     currency,
+    timezone,
+    timeFormat,
     fxRates,
     selectStock,
     getStockMeta,
@@ -86,14 +94,22 @@ export const CommunityView: React.FC = () => {
   const sym = CURRENCY_SYMBOLS[currency];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display font-bold text-2xl tracking-tight qp-text">
-            Community & Trade Ideas
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-display font-bold text-2xl tracking-tight qp-text">
+              Community &amp; Trade Ideas
+            </h1>
+            {communityLiveSynced && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold qp-bull">
+                <Cloud className="w-3 h-3" />
+                Live Cloud Feed
+              </span>
+            )}
+          </div>
           <p className="text-sm qp-text-muted mt-0.5">
-            Share chart setups, conviction targets, and catalyst breakdowns with verified investor IDs.
+            Share chart setups, conviction targets, and catalyst breakdowns synced live with verified investor IDs.
           </p>
         </div>
 
@@ -239,7 +255,7 @@ export const CommunityView: React.FC = () => {
       )}
 
       {/* Community Trade Ideas Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
         {filteredIdeas.map((idea) => {
           const meta = getStockMeta(idea.symbol);
           const bull = idea.direction === "Bullish";
@@ -251,11 +267,14 @@ export const CommunityView: React.FC = () => {
                 ).toFixed(2)
               : "2.00";
           const showComments = !!expandedComments[idea.id];
+          const isOwner =
+            Boolean(authUser && idea.authorAuthId && idea.authorAuthId === authUser.authId) ||
+            idea.authorUid === profile.uid;
 
           return (
             <article
               key={idea.id}
-              className="rounded-lg border qp-border qp-surface p-5 flex flex-col justify-between gap-4"
+              className="rounded-lg border qp-border qp-surface p-5 sm:p-6 flex flex-col justify-between gap-4"
             >
               <div className="space-y-3">
                 {/* Author Header with Unique User ID */}
@@ -276,10 +295,7 @@ export const CommunityView: React.FC = () => {
                       </div>
                       <div className="text-[11px] qp-text-muted truncate">
                         {idea.authorHandle} · {idea.authorBadge} ·{" "}
-                        {new Date(idea.createdAt).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })}
+                        {formatDateInTz(idea.createdAt, timezone, false)}
                       </div>
                     </div>
                   </div>
@@ -367,26 +383,45 @@ export const CommunityView: React.FC = () => {
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => selectStock(idea.symbol, true)}
-                    className="inline-flex items-center gap-1 font-medium qp-text-secondary hover:qp-text"
-                  >
-                    Inspect Chart <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {isOwner && (
+                      <button
+                        type="button"
+                        onClick={() => deleteCommunityIdea(idea.id)}
+                        className="inline-flex items-center gap-1 qp-text-muted hover:qp-bear transition-colors"
+                        title="Delete your trade idea"
+                        aria-label="Delete your trade idea"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => selectStock(idea.symbol, true)}
+                      className="inline-flex items-center gap-1 font-medium qp-text-secondary hover:qp-text"
+                    >
+                      Inspect Chart <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 {showComments && (
                   <div className="pt-2 border-t qp-border space-y-2.5">
-                    {idea.comments.map((c) => (
-                      <div key={c.id} className="text-xs qp-surface-2 rounded-md p-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold qp-text">{c.author}</span>
-                          <span className="text-[11px] qp-text-muted">{c.timestamp}</span>
+                    {idea.comments.map((c) => {
+                      const isIso = /^\d{4}-\d{2}-\d{2}T/.test(c.timestamp);
+                      const displayTime = isIso
+                        ? formatDateTimeInTz(c.timestamp, timezone, timeFormat, false)
+                        : c.timestamp;
+                      return (
+                        <div key={c.id} className="text-xs qp-surface-2 rounded-md p-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold qp-text truncate">{c.author}</span>
+                            <span className="text-[11px] qp-text-muted shrink-0">{displayTime}</span>
+                          </div>
+                          <p className="qp-text-secondary mt-1">{c.text}</p>
                         </div>
-                        <p className="qp-text-secondary mt-1">{c.text}</p>
-                      </div>
-                    ))}
+                      );
+                    })}
                     <form
                       onSubmit={(e) => {
                         e.preventDefault();

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { SECTORS } from "../data/stocksCatalog";
 import { STOCKS_CATALOG, useApp } from "../context/AppContext";
+import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
 import { convertAmount, formatMoney, formatPercent } from "../lib/currency";
 import { formatClockInTz, formatDateTimeInTz } from "../lib/localization";
 import { getMarketSessionStatus } from "../lib/marketHours";
@@ -70,6 +71,11 @@ export const HomeFeedView: React.FC = () => {
 
   const [pickTab, setPickTab] = useState<PickTab>("movers");
   const [selectedSector, setSelectedSector] = useState<SectorId | "ALL">("ALL");
+  const {
+    containerRef: pickTabContainerRef,
+    setItemRef: setPickTabItemRef,
+    indicator: pickTabIndicator,
+  } = useSlidingIndicator<PickTab>(pickTab);
 
   const indiaSession = useMemo(
     () => getMarketSessionStatus("NSE/BSE", timezone, timeFormat, marketNow),
@@ -136,10 +142,10 @@ export const HomeFeedView: React.FC = () => {
   const latestNews = useMemo(() => allNewsItems.slice(0, 6), [allNewsItems]);
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-8">
       {/* Market Discovery Header + Live User Portfolio Strip */}
-      <section className="rounded-lg border qp-border qp-surface p-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section className="rounded-xl border qp-border qp-surface p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs qp-text-muted">
               <span className="inline-flex items-center gap-1.5">
@@ -171,11 +177,11 @@ export const HomeFeedView: React.FC = () => {
                 {formatClockInTz(marketNow, timezone, timeFormat)}
               </span>
             </div>
-            <h1 className="font-display font-bold text-2xl sm:text-3xl tracking-tight qp-text mt-1.5">
-              Market Pulse & AI Conviction Feed
+            <h1 className="qp-fluid-h1 font-display font-bold tracking-tight qp-text mt-2">
+              Market Pulse &amp; AI Conviction Feed
             </h1>
-            <p className="text-sm qp-text-muted mt-1 max-w-2xl">
-              Select any stock card below to launch its dedicated charting terminal, live paper-trading ticket, and news impact calibration.
+            <p className="text-sm qp-text-muted mt-1.5 max-w-2xl">
+              Select any equity to open full-screen charting, live quantitative signals, and paper-trade execution.
             </p>
           </div>
 
@@ -183,7 +189,7 @@ export const HomeFeedView: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveView("portfolio")}
-            className="text-left rounded-lg border qp-border qp-surface-2 hover:border-[var(--qp-border-strong)] px-4 py-3 transition-colors min-w-[260px]"
+            className="qp-card-lift text-left rounded-xl border qp-border qp-surface-2 px-5 py-4 w-full lg:w-auto lg:min-w-[272px]"
           >
             <div className="flex items-center justify-between gap-3 text-xs qp-text-muted">
               <span className="inline-flex items-center gap-1.5 font-medium qp-text-secondary">
@@ -220,18 +226,21 @@ export const HomeFeedView: React.FC = () => {
       </section>
 
       {/* Section 1: Top Movers & High-Conviction AI Picks */}
-      <section className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <h2 className="font-display font-bold text-lg qp-text">
-              Top Movers & High-Conviction AI Picks
+            <h2 className="font-display font-bold text-lg qp-text tracking-tight">
+              Top Movers &amp; High-Conviction AI Picks
             </h2>
-            <p className="text-xs qp-text-muted">
-              Click any stock card to open its full chart, drawing tools, and paper-trade execution panel.
+            <p className="text-xs qp-text-muted mt-0.5">
+              Live multi-factor rankings across global exchanges.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center p-0.5 rounded-lg border qp-border qp-surface self-start">
+          <div
+            ref={pickTabContainerRef}
+            className="qp-scroll-snap relative flex items-center gap-1 border-b qp-border self-start max-w-full overflow-x-auto"
+          >
             {(
               [
                 { id: "movers", label: "Top Movers" },
@@ -242,34 +251,45 @@ export const HomeFeedView: React.FC = () => {
             ).map((tab) => (
               <button
                 key={tab.id}
+                ref={setPickTabItemRef(tab.id)}
                 type="button"
                 onClick={() => setPickTab(tab.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  pickTab === tab.id
-                    ? "qp-surface-2 qp-text font-semibold"
-                    : "qp-text-muted hover:qp-text"
+                className={`qp-tactile snap-start min-h-[44px] sm:min-h-0 px-3.5 py-2 text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  pickTab === tab.id ? "qp-text font-semibold" : "qp-text-muted hover:qp-text"
                 }`}
               >
                 {"icon" in tab && tab.icon}
                 {tab.label}
               </button>
             ))}
+            <span
+              aria-hidden="true"
+              className="qp-sliding-indicator pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] rounded-full"
+              style={{
+                backgroundColor: "var(--qp-accent)",
+                transform: `translate3d(${pickTabIndicator.left}px, 0, 0) scaleX(${
+                  pickTabIndicator.ready ? pickTabIndicator.scaleX : 0
+                })`,
+                opacity: pickTabIndicator.ready ? 1 : 0,
+              }}
+            />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div key={pickTab} className="qp-view-enter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {featuredCards.map(({ meta, signal, spark }) => {
             const up = meta.dayChangePct >= 0;
             const bull = signal.directionalBias === "Bullish";
+            const flash = tickFlashMap[meta.symbol];
             return (
               <button
                 key={meta.symbol}
                 type="button"
-                onClick={() => selectStock(meta.symbol, true)}
-                className="group text-left rounded-lg border qp-border qp-surface hover:border-[var(--qp-border-strong)] hover:bg-[var(--qp-surface-2)] p-4 transition-colors flex flex-col justify-between gap-4"
+                onClick={() => selectStock(meta.symbol, true, "Market Feed")}
+                className="qp-card-lift group text-left rounded-xl border qp-border qp-surface hover:bg-[var(--qp-surface-2)] p-6 flex flex-col justify-between gap-5"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <CompanyLogo symbol={meta.symbol} size="md" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -278,27 +298,27 @@ export const HomeFeedView: React.FC = () => {
                         </span>
                         <span className="text-[11px] qp-text-muted">{meta.exchange}</span>
                       </div>
-                      <div className="text-xs qp-text-muted truncate">{meta.name}</div>
+                      <div className="text-xs qp-text-muted truncate mt-0.5">{meta.name}</div>
                     </div>
                   </div>
                   <CardSparkline values={spark} positive={up} />
                 </div>
 
-                <div className="flex items-end justify-between gap-3">
+                <div className="flex items-end justify-between gap-3 pt-1">
                   <div>
                     <div
-                      className={`font-mono font-bold text-lg rounded px-1 -mx-1 transition-colors duration-500 ${
-                        tickFlashMap[meta.symbol] === "up"
-                          ? "bg-emerald-500/20 qp-bull"
-                          : tickFlashMap[meta.symbol] === "down"
-                          ? "bg-red-500/20 qp-bear"
+                      className={`font-mono font-bold text-xl rounded px-1.5 -mx-1.5 py-0.5 ${
+                        flash === "up"
+                          ? "qp-tick-up"
+                          : flash === "down"
+                          ? "qp-tick-down"
                           : "qp-text"
                       }`}
                     >
                       {formatMoney(meta.basePrice, meta.nativeCurrency, currency, fxRates)}
                     </div>
                     <div
-                      className={`font-mono text-xs font-semibold inline-flex items-center gap-1 ${
+                      className={`font-mono text-xs font-semibold inline-flex items-center gap-1 mt-0.5 ${
                         up ? "qp-bull" : "qp-bear"
                       }`}
                     >
@@ -311,8 +331,8 @@ export const HomeFeedView: React.FC = () => {
                     <div className={`font-display font-bold text-xs ${bull ? "qp-bull" : "qp-bear"}`}>
                       {signal.rating} · {signal.convictionScore}/100
                     </div>
-                    <div className="font-mono text-[11px] qp-text-muted mt-0.5">
-                      30D Target{" "}
+                    <div className="font-mono text-[11px] qp-text-muted mt-1">
+                      30D{" "}
                       <span className="qp-text-secondary font-medium">
                         {formatMoney(signal.target30d, meta.nativeCurrency, currency, fxRates)}
                       </span>{" "}
@@ -327,7 +347,7 @@ export const HomeFeedView: React.FC = () => {
       </section>
 
       {/* Section 2: Trending Stocks & Sector Watch */}
-      <section className="space-y-4">
+      <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display font-bold text-lg qp-text">
@@ -349,7 +369,7 @@ export const HomeFeedView: React.FC = () => {
         </div>
 
         {/* Sector Heatmap Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {SECTORS.map((sec) => {
             const active = selectedSector === sec.id;
             const up = sec.dayChangePct >= 0;
@@ -363,10 +383,10 @@ export const HomeFeedView: React.FC = () => {
                 key={sec.id}
                 type="button"
                 onClick={() => setSelectedSector(active ? "ALL" : sec.id)}
-                className={`text-left rounded-lg border p-4 transition-colors ${
+                className={`qp-card-lift text-left rounded-xl border p-6 ${
                   active
                     ? "border-[var(--qp-accent)] qp-surface-2"
-                    : "qp-border qp-surface hover:border-[var(--qp-border-strong)]"
+                    : "qp-border qp-surface"
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -450,13 +470,13 @@ export const HomeFeedView: React.FC = () => {
                       <td className="py-2.5 px-3">
                         <CardSparkline values={spark} positive={up} />
                       </td>
-                      <td className="py-2.5 px-3 font-mono font-medium text-right">
+                      <td className="py-3 px-3 font-mono font-medium text-right">
                         <span
-                          className={`rounded px-1 transition-colors duration-500 ${
+                          className={`rounded px-1.5 py-0.5 ${
                             tickFlashMap[meta.symbol] === "up"
-                              ? "bg-emerald-500/20 qp-bull"
+                              ? "qp-tick-up"
                               : tickFlashMap[meta.symbol] === "down"
-                              ? "bg-red-500/20 qp-bear"
+                              ? "qp-tick-down"
                               : "qp-text"
                           }`}
                         >

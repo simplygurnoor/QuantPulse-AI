@@ -1,8 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   onAuthStateChanged,
+  reauthenticateWithPopup,
+  reload,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -15,6 +19,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
@@ -26,6 +31,7 @@ import { DEFAULT_FX_RATES, formatMoney, formatPercent, type FxRates } from "../l
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from "../lib/firebase";
 import {
   clearActiveLocalSession,
+  deleteLocalAccount,
   generateDisplayUid,
   getActiveLocalSession,
   loginLocalAccount,
@@ -50,6 +56,7 @@ import type {
   CurrencyCode,
   ForecastHorizon,
   IndicatorToggles,
+  MacroBenchmarkMap,
   NewsCatalystItem,
   OHLCVBar,
   PortfolioHolding,
@@ -314,6 +321,7 @@ function parseRouteFromLocation(): { view: AppView; symbol?: string } {
     }
   }
   if (path === "/news") return { view: "news" };
+  if (path === "/compare") return { view: "compare" };
   if (path === "/portfolio") return { view: "portfolio" };
   if (path === "/community") return { view: "community" };
   if (path === "/profile") return { view: "profile" };
@@ -331,6 +339,10 @@ interface AppContextValue {
     password: string,
     name: string
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
+  resetPassword: (email: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  resendVerificationEmail: () => Promise<{ ok: true } | { ok: false; error: string }>;
+  refreshEmailVerification: () => Promise<boolean>;
+  deleteAccount: () => Promise<{ ok: true } | { ok: false; error: string }>;
   signOutUser: () => Promise<void>;
 
   // Localization & Real-Time Market Clock
@@ -350,10 +362,13 @@ interface AppContextValue {
   currency: CurrencyCode;
   setCurrency: (c: CurrencyCode) => void;
   fxRates: FxRates;
+  macroBenchmarks: MacroBenchmarkMap;
   activeView: AppView;
   setActiveView: (v: AppView) => void;
+  navigationOrigin: { view: AppView; label: string };
+  goBackFromStock: () => void;
   selectedSymbol: string;
-  selectStock: (symbol: string, switchToTerminal?: boolean) => void;
+  selectStock: (symbol: string, switchToTerminal?: boolean, originLabel?: string) => void;
   watchlist: string[];
   toggleWatchlist: (symbol: string) => void;
   watchlistOpen: boolean;
@@ -389,9 +404,13 @@ interface AppContextValue {
   applyLayout: (layout: SavedChartLayout) => void;
   deleteLayout: (id: string) => void;
   communityIdeas: CommunityIdea[];
+  communityLiveSynced: boolean;
   publishIdea: (idea: Omit<CommunityIdea, "id" | "authorUid" | "createdAt" | "upvotes" | "comments">) => void;
   toggleUpvoteIdea: (id: string) => void;
   addIdeaComment: (ideaId: string, text: string) => void;
+  deleteCommunityIdea: (id: string) => void;
+  compareSymbols: [string, string];
+  setCompareSymbols: (pair: [string, string]) => void;
   notifications: AppNotification[];
   unreadCount: number;
   markNotificationRead: (id: string) => void;
@@ -428,11 +447,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [state, setState] = useState<PersistedState>(() => createFreshStateForUser(null));
 
   const [fxRates, setFxRates] = useState<FxRates>(DEFAULT_FX_RATES);
+  const [macroBenchmarks, setMacroBenchmarks] = useState<MacroBenchmarkMap>({});
   const [activeView, setActiveViewState] = useState<AppView>(initialRoute.view);
+  const activeViewRef = useRef<AppView>(initialRoute.view);
+  activeViewRef.current = activeView;
+  const [navigationOrigin, setNavigationOrigin] = useState<{ view: AppView; label: string }>({
+    view: "home",
+    label: "Market Feed",
+  });
   const [selectedSymbol, setSelectedSymbol] = useState<string>(
     initialRoute.symbol || (detectedRegion.currency === "INR" ? "RELIANCE.NS" : "NVDA")
   );
-  const [watchlistOpen, setWatchlistOpen] = useState<boolean>(true);
+  const [compareSymbols, setCompareSymbols] = useState<[string, string]>(() =>
+    detectedRegion.currency === "INR" ? ["RELIANCE.NS", "TCS.NS"] : ["NVDA", "AMD"]
+  );
+  const [communityLiveSynced, setCommunityLiveSynced] = useState<boolean>(false);
+  const [watchlistOpen, setWatchlistOpenState] = useState<boolean>(initialRoute.view !== "terminal");
+  const watchlistOpenRef = useRef<boolean>(initialRoute.view !== "terminal");
+  watchlistOpenRef.current = watchlistOpen;
+  const homeWatchlistPrefRef = useRef<boolean>(true);
+  const setWatchlistOpen = useCallback((open: boolean) => {
+    setWatchlistOpenState(open);
+    if (activeViewRef.current !== "terminal") {
+      homeWatchlistPrefRef.current = open;
+    }
+  }, []);
   const [timeframe, setTimeframe] = useState<Timeframe>("6M");
   const [forecastHorizon, setForecastHorizon] = useState<ForecastHorizon>("30D");
   const [chartStyle, setChartStyle] = useState<ChartStyle>("area");
@@ -612,12 +651,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               collection(db, "users", session.authId, "notifications"),
               where("ownerId", "==", session.authId)
             );
+            const auditsQ = query(
+              collection(db, "users", session.authId, "audits"),
+              where("ownerId", "==", session.authId)
+            );
+            const layoutsQ = query(
+              collection(db, "users", session.authId, "layouts"),
+              where("ownerId", "==", session.authId)
+            );
 
-            const [hSnap, tSnap, aSnap, nSnap] = await Promise.all([
+            const [hSnap, tSnap, aSnap, nSnap, audSnap, laySnap] = await Promise.all([
               getDocs(holdingsQ),
               getDocs(tradesQ),
               getDocs(alertsQ),
               getDocs(notifsQ),
+              getDocs(auditsQ),
+              getDocs(layoutsQ),
             ]);
 
             const remoteHoldings: PortfolioHolding[] = hSnap.docs.map((d) => {
@@ -676,6 +725,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               })
               .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
+            const remoteAudits: PredictionAuditEntry[] = audSnap.docs
+              .map((d) => {
+                const v = d.data();
+                return {
+                  id: d.id,
+                  timestamp: String(v.timestamp),
+                  symbol: String(v.symbol),
+                  horizon: (v.horizon as "7D" | "30D" | "1Y") || "30D",
+                  rating: (v.rating as PredictionAuditEntry["rating"]) || "Accumulate",
+                  entryPriceNative: Number(v.entryPriceNative),
+                  predictedPriceNative: Number(v.predictedPriceNative),
+                  actualPriceNative: Number(v.actualPriceNative),
+                  errorMarginPct: Number(v.errorMarginPct),
+                  status: (v.status as PredictionAuditEntry["status"]) || "Tracking",
+                };
+              })
+              .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+            const remoteLayouts: SavedChartLayout[] = laySnap.docs
+              .map((d) => {
+                const v = d.data();
+                return {
+                  id: d.id,
+                  name: String(v.name),
+                  symbol: String(v.symbol),
+                  timeframe: (v.timeframe as Timeframe) || "6M",
+                  forecastHorizon: (v.forecastHorizon as ForecastHorizon) || "30D",
+                  chartStyle: v.chartStyle === "candles" ? ("candles" as const) : ("area" as const),
+                  indicators: (v.indicators as IndicatorToggles) || {
+                    ema: true,
+                    bollinger: true,
+                    volume: true,
+                    rsi: false,
+                    macd: false,
+                  },
+                  savedAt: String(v.savedAt),
+                };
+              })
+              .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+
             setState((prev) => ({
               ...prev,
               theme: (remote.theme as ThemeMode) || prev.theme,
@@ -689,6 +778,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               trades: remoteTrades,
               priceAlerts: remoteAlerts,
               notifications: remoteNotifs.length > 0 ? remoteNotifs : prev.notifications,
+              auditLog: remoteAudits.length > 0 ? remoteAudits : prev.auditLog,
+              savedLayouts: remoteLayouts.length > 0 ? remoteLayouts : prev.savedLayouts,
               profile: {
                 ...prev.profile,
                 uid: typeof remote.displayUid === "string" ? remote.displayUid : prev.profile.uid,
@@ -766,6 +857,97 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return () => unsubscribe();
   }, [hydrateAuthenticatedUser]);
+
+  // Real-time Cloud Firestore subscription for multi-user public Community Ideas & Comments
+  useEffect(() => {
+    if (!authUser || authUser.provider === "local") {
+      setCommunityLiveSynced(false);
+      return;
+    }
+
+    const ideasQ = query(collection(db, "community_ideas"), where("visibility", "==", "public"));
+    const unsubscribe = onSnapshot(
+      ideasQ,
+      async (snapshot) => {
+        setCommunityLiveSynced(true);
+        try {
+          const remoteIdeas = await Promise.all(
+            snapshot.docs.map(async (ideaDoc) => {
+              const v = ideaDoc.data() as Record<string, unknown>;
+              const upvoterIds = Array.isArray(v.upvoterIds) ? (v.upvoterIds as string[]) : [];
+              let comments: CommunityIdea["comments"] = [];
+              try {
+                const cSnap = await getDocs(
+                  query(
+                    collection(db, "community_ideas", ideaDoc.id, "comments"),
+                    where("visibility", "==", "public")
+                  )
+                );
+                comments = cSnap.docs
+                  .map((cd) => {
+                    const cv = cd.data() as Record<string, unknown>;
+                    return {
+                      id: cd.id,
+                      authorAuthId: typeof cv.authorAuthId === "string" ? cv.authorAuthId : undefined,
+                      author: String(cv.author || "Analyst"),
+                      text: String(cv.text || ""),
+                      timestamp: String(cv.timestamp || new Date().toISOString()),
+                    };
+                  })
+                  .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+              } catch {
+                comments = [];
+              }
+
+              return {
+                id: ideaDoc.id,
+                authorAuthId: typeof v.authorAuthId === "string" ? v.authorAuthId : undefined,
+                authorUid: String(v.authorUid || "QP-000000"),
+                authorName: String(v.authorName || "Investor"),
+                authorHandle: String(v.authorHandle || "@investor"),
+                authorBadge: String(v.authorBadge || "Swing Trader"),
+                authorAvatar: String(v.authorAvatar || AVATAR_PRESETS[0].src),
+                symbol: String(v.symbol || "NVDA"),
+                direction: v.direction === "Bearish" ? ("Bearish" as const) : ("Bullish" as const),
+                timeframe: (v.timeframe as CommunityIdea["timeframe"]) || "30D Trend",
+                title: String(v.title || ""),
+                thesis: String(v.thesis || ""),
+                entryNative: Number(v.entryNative || 0),
+                targetNative: Number(v.targetNative || 0),
+                stopLossNative: Number(v.stopLossNative || 0),
+                createdAt: String(v.createdAtIso || new Date().toISOString()),
+                upvotes: Number(v.upvotes || 0),
+                upvoterIds,
+                upvotedByMe: upvoterIds.includes(authUser.authId),
+                comments,
+              } as CommunityIdea;
+            })
+          );
+
+          remoteIdeas.sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+
+          setState((prev) => {
+            const remoteIds = new Set(remoteIdeas.map((r) => r.id));
+            const fallbackSeeds = DEFAULT_COMMUNITY_IDEAS.filter((seed) => !remoteIds.has(seed.id));
+            return {
+              ...prev,
+              communityIdeas: [...remoteIdeas, ...fallbackSeeds],
+            };
+          });
+        } catch (err) {
+          console.error("Community snapshot processing error:", err);
+        }
+      },
+      (err) => {
+        setCommunityLiveSynced(false);
+        console.error("Community Firestore listener fallback:", err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [authUser]);
 
   // Auth Actions
   const signInWithGoogle = useCallback(async (): Promise<{ ok: true } | { ok: false; error: string }> => {
@@ -875,6 +1057,167 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [hydrateAuthenticatedUser, showToast]
   );
 
+  const resetPassword = useCallback(
+    async (email: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return { ok: false, error: "Please enter a valid email address." };
+      }
+      try {
+        await sendPasswordResetEmail(auth, cleanEmail);
+        showToast("Password reset link sent to your email");
+        return { ok: true };
+      } catch (error) {
+        const code = (error as { code?: string })?.code || "";
+        if (code === "auth/user-not-found") {
+          return { ok: false, error: "No cloud account found for that email address." };
+        }
+        if (code === "auth/operation-not-allowed") {
+          return {
+            ok: false,
+            error: "Enable Email/Password authentication in Firebase Console to send reset emails.",
+          };
+        }
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : "Could not send password reset email.",
+        };
+      }
+    },
+    [showToast]
+  );
+
+  const resendVerificationEmail = useCallback(async (): Promise<
+    { ok: true } | { ok: false; error: string }
+  > => {
+    if (!auth.currentUser) {
+      return { ok: false, error: "Not signed in with a cloud account." };
+    }
+    try {
+      await sendEmailVerification(auth.currentUser);
+      showToast("Verification email sent — check your inbox");
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Could not send verification email.",
+      };
+    }
+  }, [showToast]);
+
+  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
+    if (!auth.currentUser) return false;
+    try {
+      await reload(auth.currentUser);
+      const refreshed = auth.currentUser;
+      const isGoogle = refreshed.providerData.some((p) => p.providerId === "google.com");
+      const verified = refreshed.emailVerified || isGoogle;
+      if (verified) {
+        const nextSession: AuthUserSession = {
+          authId: refreshed.uid,
+          email: refreshed.email || "",
+          displayName: refreshed.displayName || refreshed.email?.split("@")[0] || "Investor",
+          photoURL: refreshed.photoURL || undefined,
+          provider: isGoogle ? "firebase-google" : "firebase-email",
+          emailVerified: true,
+        };
+        setAuthUser(nextSession);
+        await syncUserAccountToFirestore(nextSession, stateRef.current, true);
+        showToast("Email verified — Cloud Firestore sync is now active");
+        return true;
+      }
+      showToast("Email not verified yet — please click the link in your inbox first");
+      return false;
+    } catch {
+      return false;
+    }
+  }, [showToast, syncUserAccountToFirestore]);
+
+  const deleteAccount = useCallback(async (): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const u = authUserRef.current;
+    if (!u) return { ok: false, error: "No active account session." };
+
+    try {
+      // 1. Delete Cloud Firestore data for verified Firebase accounts
+      if (u.provider !== "local" && u.emailVerified) {
+        const subcollections = ["holdings", "trades", "alerts", "notifications", "audits", "layouts"];
+        for (const sub of subcollections) {
+          try {
+            const snap = await getDocs(
+              query(collection(db, "users", u.authId, sub), where("ownerId", "==", u.authId))
+            );
+            await Promise.all(snap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+          } catch {
+            // continue cleaning up remaining subcollections
+          }
+        }
+
+        // Delete user's own public community posts
+        try {
+          const ideasSnap = await getDocs(
+            query(collection(db, "community_ideas"), where("visibility", "==", "public"))
+          );
+          const ownIdeas = ideasSnap.docs.filter((d) => d.data().authorAuthId === u.authId);
+          await Promise.all(ownIdeas.map((d) => deleteDoc(d.ref).catch(() => {})));
+        } catch {
+          // ignore
+        }
+
+        // Delete primary user account document
+        try {
+          await deleteDoc(doc(db, "users", u.authId));
+        } catch {
+          // ignore
+        }
+      }
+
+      // 2. Delete Firebase Auth account if applicable
+      if (u.provider !== "local" && auth.currentUser) {
+        try {
+          await deleteUser(auth.currentUser);
+        } catch (err) {
+          const code = (err as { code?: string })?.code || "";
+          if (code === "auth/requires-recent-login") {
+            if (u.provider === "firebase-google") {
+              await reauthenticateWithPopup(auth.currentUser, googleProvider);
+              await deleteUser(auth.currentUser);
+            } else {
+              return {
+                ok: false,
+                error: "For security, please sign out and sign back in right before deleting your account.",
+              };
+            }
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        deleteLocalAccount(u.authId);
+      }
+
+      // 3. Purge user-isolated localStorage records
+      try {
+        localStorage.removeItem(`${USER_STATE_PREFIX}${u.authId}`);
+        localStorage.removeItem(`${USER_AVATAR_PREFIX}${u.authId}`);
+      } catch {
+        // ignore
+      }
+
+      clearActiveLocalSession();
+      initializedBriefsUserRef.current = null;
+      setAuthUser(null);
+      setState(createFreshStateForUser(null));
+      setActiveViewState("home");
+      showToast("Your account and cloud data have been permanently deleted");
+      return { ok: true };
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : "Could not complete account deletion.",
+      };
+    }
+  }, [showToast]);
+
   const signOutUser = useCallback(async () => {
     clearActiveLocalSession();
     try {
@@ -910,12 +1253,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
+  const getViewLabel = (v: AppView): string => {
+    switch (v) {
+      case "home":
+        return "Market Feed";
+      case "compare":
+        return "Compare";
+      case "news":
+        return "News";
+      case "portfolio":
+        return "Portfolio";
+      case "community":
+        return "Community";
+      case "profile":
+        return "Profile";
+      default:
+        return "Market Feed";
+    }
+  };
+
   const setActiveView = useCallback(
     (v: AppView) => {
+      const prev = activeViewRef.current;
+      if (v === "terminal" && prev !== "terminal") {
+        setNavigationOrigin({ view: prev, label: getViewLabel(prev) });
+        setWatchlistOpenState(false);
+      } else if (v === "home" && prev === "terminal") {
+        setWatchlistOpenState(homeWatchlistPrefRef.current);
+      } else if (v !== "terminal" && prev === "terminal") {
+        setWatchlistOpenState(homeWatchlistPrefRef.current);
+      }
       setActiveViewState(v);
       const pathMap: Record<AppView, string> = {
         home: "/",
         terminal: `/stock/${encodeURIComponent(selectedSymbol)}`,
+        compare: "/compare",
         news: "/news",
         portfolio: "/portfolio",
         community: "/community",
@@ -925,6 +1297,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [selectedSymbol, syncUrl]
   );
+
+  const goBackFromStock = useCallback(() => {
+    const targetView = navigationOrigin.view === "terminal" ? "home" : navigationOrigin.view;
+    setActiveView(targetView);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [navigationOrigin.view, setActiveView]);
 
   // Persist user-isolated state to localStorage whenever signed in
   useEffect(() => {
@@ -961,13 +1339,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [state.theme]);
 
-  // Fetch live FX rates safely
+  // Fetch live FX rates & pre-cached macro/index benchmarks (refreshed every 5 minutes)
   useEffect(() => {
-    safeFetchJson<FxRates>("/api/market/fx").then((res) => {
-      if (res.ok && res.data && res.data.INR && res.data.EUR) {
-        setFxRates({ USD: 1, INR: Number(res.data.INR), EUR: Number(res.data.EUR) });
-      }
-    });
+    const loadMacroAndFx = () => {
+      safeFetchJson<FxRates>("/api/market/fx").then((res) => {
+        if (res.ok && res.data && res.data.INR && res.data.EUR) {
+          setFxRates({ USD: 1, INR: Number(res.data.INR), EUR: Number(res.data.EUR) });
+        }
+      });
+      safeFetchJson<{ benchmarks?: MacroBenchmarkMap }>("/api/market/macro").then((res) => {
+        if (res.ok && res.data?.benchmarks) {
+          setMacroBenchmarks(res.data.benchmarks);
+        }
+      });
+    };
+    loadMacroAndFx();
+    const timer = window.setInterval(loadMacroAndFx, 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
   // Fetch live quote & breaking news safely when viewing a stock (60s backend cache)
@@ -1002,6 +1390,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           sentimentLabel: "Bullish" | "Bearish" | "Neutral";
           impactScore: number;
           category: "Latest 24h" | "Past 7 Days";
+          tier?: 1 | 2 | 3;
+          tierLabel?: string;
+          decayWeight?: number;
         }>;
       }>(`/api/market/news/${encodeURIComponent(sym)}`),
     ]).then(([quoteRes, newsRes]) => {
@@ -1068,6 +1459,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 : status === "Hit"
                 ? "Post-headline price trajectory aligned with predicted catalyst polarity."
                 : "Price faded initial headline move; sentiment sensitivity auto-recalibrated.",
+            tier: item.tier,
+            tierLabel: item.tierLabel,
+            decayWeight: item.decayWeight,
           };
         });
         setLiveNewsMap((prev) => ({ ...prev, [sym]: enrichedLiveNews }));
@@ -1150,9 +1544,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const meta = getStockMeta(symbol);
       const bars = getStockBars(symbol, tf);
       const news = getStockNews(symbol);
-      return computeQuantSignal(meta, bars, news, state.profile.riskTolerance, state.profile.weights);
+      return computeQuantSignal(
+        meta,
+        bars,
+        news,
+        state.profile.riskTolerance,
+        state.profile.weights,
+        macroBenchmarks
+      );
     },
-    [getStockMeta, getStockBars, getStockNews, state.profile.riskTolerance, state.profile.weights]
+    [getStockMeta, getStockBars, getStockNews, state.profile.riskTolerance, state.profile.weights, macroBenchmarks]
   );
 
   // Persist a single notification to Firestore when verified
@@ -1502,11 +1903,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const selectStock = useCallback(
-    (symbol: string, switchToTerminal = true) => {
+    (symbol: string, switchToTerminal = true, originLabel?: string) => {
       const upper = symbol.trim().toUpperCase();
       if (!upper) return;
       setSelectedSymbol(upper);
       if (switchToTerminal) {
+        const prev = activeViewRef.current;
+        if (prev !== "terminal") {
+          setNavigationOrigin({
+            view: prev,
+            label: originLabel || getViewLabel(prev),
+          });
+        } else if (originLabel) {
+          setNavigationOrigin((curr) => ({ ...curr, label: originLabel }));
+        }
+        // Auto-collapse Watchlist sidebar in Stock Focus Mode
+        setWatchlistOpenState(false);
         setActiveViewState("terminal");
         syncUrl(`/stock/${encodeURIComponent(upper)}`);
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1836,33 +2248,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logPrediction = useCallback(
     (symbol: string, horizon: "7D" | "30D" | "1Y", signal: QuantSignal) => {
+      const upper = symbol.toUpperCase();
       const target =
         horizon === "7D" ? signal.target7d : horizon === "30D" ? signal.target30d : signal.target1y;
       const entry: PredictionAuditEntry = {
         id: `aud_${Date.now()}`,
         timestamp: new Date().toISOString(),
-        symbol: symbol.toUpperCase(),
+        symbol: upper,
         horizon,
         rating: signal.rating,
-        entryPriceNative: signal.currentPrice,
-        predictedPriceNative: target,
-        actualPriceNative: signal.currentPrice,
+        entryPriceNative: Number(Math.max(0.01, signal.currentPrice).toFixed(2)),
+        predictedPriceNative: Number(Math.max(0.01, target).toFixed(2)),
+        actualPriceNative: Number(Math.max(0.01, signal.currentPrice).toFixed(2)),
         errorMarginPct: 0,
         status: "Tracking",
       };
       setState((prev) => ({ ...prev, auditLog: [entry, ...prev.auditLog] }));
-      showToast(`Logged ${horizon} forecast for ${symbol.toUpperCase()} to Prediction Audit`);
+
+      const u = authUserRef.current;
+      if (u && u.provider !== "local" && u.emailVerified) {
+        setDoc(doc(db, "users", u.authId, "audits", entry.id), {
+          ownerId: u.authId,
+          symbol: entry.symbol,
+          horizon: entry.horizon,
+          rating: entry.rating,
+          entryPriceNative: entry.entryPriceNative,
+          predictedPriceNative: entry.predictedPriceNative,
+          actualPriceNative: entry.actualPriceNative,
+          errorMarginPct: entry.errorMarginPct,
+          status: entry.status,
+          timestamp: entry.timestamp,
+          createdAt: serverTimestamp(),
+        }).catch((err) => console.error("Audit log sync error:", err));
+      }
+
+      showToast(`Logged ${horizon} forecast for ${upper} to Prediction Audit`);
     },
     [showToast]
   );
 
   const saveCurrentLayout = useCallback(
     (name: string) => {
-      const cleanName = name.trim() || `${selectedSymbol} ${timeframe} Setup`;
+      const cleanName = (name.trim() || `${selectedSymbol} ${timeframe} Setup`).slice(0, 80);
       const layout: SavedChartLayout = {
         id: `lay_${Date.now()}`,
         name: cleanName,
-        symbol: selectedSymbol,
+        symbol: selectedSymbol.toUpperCase(),
         timeframe,
         forecastHorizon,
         chartStyle,
@@ -1870,6 +2301,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         savedAt: new Date().toISOString().slice(0, 10),
       };
       setState((prev) => ({ ...prev, savedLayouts: [layout, ...prev.savedLayouts] }));
+
+      const u = authUserRef.current;
+      if (u && u.provider !== "local" && u.emailVerified) {
+        setDoc(doc(db, "users", u.authId, "layouts", layout.id), {
+          ownerId: u.authId,
+          name: layout.name,
+          symbol: layout.symbol,
+          timeframe: layout.timeframe,
+          forecastHorizon: layout.forecastHorizon,
+          chartStyle: layout.chartStyle,
+          indicators: layout.indicators,
+          savedAt: layout.savedAt,
+          createdAt: serverTimestamp(),
+        }).catch((err) => console.error("Layout sync error:", err));
+      }
+
       showToast(`Saved chart layout "${cleanName}"`);
     },
     [selectedSymbol, timeframe, forecastHorizon, chartStyle, indicators, showToast]
@@ -1877,11 +2324,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const applyLayout = useCallback(
     (layout: SavedChartLayout) => {
+      const prev = activeViewRef.current;
+      if (prev !== "terminal") {
+        setNavigationOrigin({ view: prev, label: getViewLabel(prev) });
+      }
       setSelectedSymbol(layout.symbol);
       setTimeframe(layout.timeframe);
       setForecastHorizon(layout.forecastHorizon);
       setChartStyle(layout.chartStyle);
       setIndicators({ ...layout.indicators });
+      setWatchlistOpenState(false);
       setActiveViewState("terminal");
       syncUrl(`/stock/${encodeURIComponent(layout.symbol)}`);
       showToast(`Applied layout "${layout.name}"`);
@@ -1891,49 +2343,125 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteLayout = useCallback((id: string) => {
     setState((prev) => ({ ...prev, savedLayouts: prev.savedLayouts.filter((l) => l.id !== id) }));
+    const u = authUserRef.current;
+    if (u && u.provider !== "local" && u.emailVerified) {
+      deleteDoc(doc(db, "users", u.authId, "layouts", id)).catch(() => {});
+    }
   }, []);
 
   const publishIdea = useCallback(
     (idea: Omit<CommunityIdea, "id" | "authorUid" | "createdAt" | "upvotes" | "comments">) => {
-      setState((prev) => {
-        const entry: CommunityIdea = {
-          ...idea,
-          id: `idea_${Date.now()}`,
-          authorUid: prev.profile.uid,
-          authorName: prev.profile.name,
-          authorHandle: prev.profile.handle,
-          authorAvatar: prev.profile.avatar,
-          authorBadge: prev.profile.primaryInvestorStyle,
-          createdAt: new Date().toISOString(),
+      const u = authUserRef.current;
+      const prof = stateRef.current.profile;
+      const ideaId = `idea_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const createdAtIso = new Date().toISOString();
+      const upperSymbol = idea.symbol.trim().toUpperCase();
+      const cleanTitle = idea.title.trim().slice(0, 160);
+      const cleanThesis = idea.thesis.trim().slice(0, 1200);
+      if (cleanTitle.length < 3 || cleanThesis.length < 5) {
+        showToast("Please enter a descriptive headline and thesis.");
+        return;
+      }
+
+      const entry: CommunityIdea = {
+        ...idea,
+        symbol: upperSymbol,
+        title: cleanTitle,
+        thesis: cleanThesis,
+        id: ideaId,
+        authorAuthId: u?.authId,
+        authorUid: prof.uid,
+        authorName: prof.name,
+        authorHandle: prof.handle,
+        authorAvatar: prof.avatar,
+        authorBadge: prof.primaryInvestorStyle,
+        createdAt: createdAtIso,
+        upvotes: 1,
+        upvoterIds: u ? [u.authId] : [],
+        upvotedByMe: true,
+        comments: [],
+      };
+
+      setState((prev) => ({ ...prev, communityIdeas: [entry, ...prev.communityIdeas] }));
+
+      if (u && u.provider !== "local" && u.emailVerified) {
+        setDoc(doc(db, "community_ideas", ideaId), {
+          authorAuthId: u.authId,
+          authorUid: prof.uid,
+          authorName: prof.name.slice(0, 60) || "Investor",
+          authorHandle: prof.handle.slice(0, 36) || "@investor",
+          authorBadge: prof.primaryInvestorStyle.slice(0, 40) || "Swing Trader",
+          authorAvatar: sanitizeFirestoreAvatarUrl(prof.avatar),
+          symbol: upperSymbol,
+          direction: idea.direction,
+          timeframe: idea.timeframe,
+          title: cleanTitle,
+          thesis: cleanThesis,
+          entryNative: Number(Math.max(0.01, idea.entryNative).toFixed(2)),
+          targetNative: Number(Math.max(0.01, idea.targetNative).toFixed(2)),
+          stopLossNative: Number(Math.max(0.01, idea.stopLossNative).toFixed(2)),
           upvotes: 1,
-          upvotedByMe: true,
-          comments: [],
-        };
-        return { ...prev, communityIdeas: [entry, ...prev.communityIdeas] };
-      });
-      showToast(`Published ${idea.direction} idea for ${idea.symbol}`);
+          upvoterIds: [u.authId],
+          visibility: "public",
+          createdAtIso,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }).catch((err) => console.error("Community idea sync error:", err));
+      }
+
+      showToast(`Published ${idea.direction} idea for ${upperSymbol}`);
     },
     [showToast]
   );
 
   const toggleUpvoteIdea = useCallback((id: string) => {
+    const u = authUserRef.current;
+    const target = stateRef.current.communityIdeas.find((item) => item.id === id);
+    if (!target) return;
+
+    const currentlyUpvoted = Boolean(target.upvotedByMe);
+    const nextUpvotes = currentlyUpvoted ? Math.max(0, target.upvotes - 1) : target.upvotes + 1;
+    const currentIds = Array.isArray(target.upvoterIds) ? target.upvoterIds : [];
+    const nextIds = u
+      ? currentlyUpvoted
+        ? currentIds.filter((uid) => uid !== u.authId)
+        : Array.from(new Set([...currentIds, u.authId])).slice(0, 200)
+      : currentIds;
+
     setState((prev) => ({
       ...prev,
       communityIdeas: prev.communityIdeas.map((idea) =>
         idea.id === id
           ? {
               ...idea,
-              upvotedByMe: !idea.upvotedByMe,
-              upvotes: idea.upvotedByMe ? Math.max(0, idea.upvotes - 1) : idea.upvotes + 1,
+              upvotedByMe: !currentlyUpvoted,
+              upvotes: nextUpvotes,
+              upvoterIds: nextIds,
             }
           : idea
       ),
     }));
+
+    // Only sync cloud-backed ideas (seed ideas have no authorAuthId)
+    if (target.authorAuthId && u && u.provider !== "local" && u.emailVerified) {
+      updateDoc(doc(db, "community_ideas", id), {
+        upvotes: nextUpvotes,
+        upvoterIds: nextIds,
+        updatedAt: serverTimestamp(),
+      }).catch((err) => console.error("Upvote sync error:", err));
+    }
   }, []);
 
   const addIdeaComment = useCallback((ideaId: string, text: string) => {
-    const clean = text.trim();
+    const clean = text.trim().slice(0, 500);
     if (!clean) return;
+    const u = authUserRef.current;
+    const prof = stateRef.current.profile;
+    const target = stateRef.current.communityIdeas.find((item) => item.id === ideaId);
+    const commentId = `c_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+    const nowIso = new Date().toISOString();
+    const authorLabel = `${prof.name} (${prof.uid})`.slice(0, 96);
+
     setState((prev) => ({
       ...prev,
       communityIdeas: prev.communityIdeas.map((idea) =>
@@ -1943,17 +2471,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               comments: [
                 ...idea.comments,
                 {
-                  id: `c_${Date.now()}`,
-                  author: `${prev.profile.name} (${prev.profile.uid})`,
+                  id: commentId,
+                  authorAuthId: u?.authId,
+                  author: authorLabel,
                   text: clean,
-                  timestamp: "Just now",
+                  timestamp: nowIso,
                 },
               ],
             }
           : idea
       ),
     }));
+
+    if (target?.authorAuthId && u && u.provider !== "local" && u.emailVerified) {
+      setDoc(doc(db, "community_ideas", ideaId, "comments", commentId), {
+        authorAuthId: u.authId,
+        author: authorLabel,
+        text: clean,
+        timestamp: nowIso,
+        visibility: "public",
+        createdAt: serverTimestamp(),
+      }).catch((err) => console.error("Comment sync error:", err));
+    }
   }, []);
+
+  const deleteCommunityIdea = useCallback(
+    (id: string) => {
+      const target = stateRef.current.communityIdeas.find((item) => item.id === id);
+      const u = authUserRef.current;
+      setState((prev) => ({
+        ...prev,
+        communityIdeas: prev.communityIdeas.filter((item) => item.id !== id),
+      }));
+      if (target?.authorAuthId && u && target.authorAuthId === u.authId && u.provider !== "local" && u.emailVerified) {
+        deleteDoc(doc(db, "community_ideas", id)).catch(() => {});
+      }
+      showToast("Idea removed from Community feed");
+    },
+    [showToast]
+  );
 
   const pushNotification = useCallback(
     (n: Omit<AppNotification, "id" | "timestamp" | "read">) => {
@@ -2109,6 +2665,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    resetPassword,
+    resendVerificationEmail,
+    refreshEmailVerification,
+    deleteAccount,
     signOutUser,
     timezone: state.timezone,
     setTimezone,
@@ -2124,8 +2684,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     currency: state.currency,
     setCurrency,
     fxRates,
+    macroBenchmarks,
     activeView,
     setActiveView,
+    navigationOrigin,
+    goBackFromStock,
     selectedSymbol,
     selectStock,
     watchlist: state.watchlist,
@@ -2157,9 +2720,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     applyLayout,
     deleteLayout,
     communityIdeas: state.communityIdeas,
+    communityLiveSynced,
     publishIdea,
     toggleUpvoteIdea,
     addIdeaComment,
+    deleteCommunityIdea,
+    compareSymbols,
+    setCompareSymbols,
     notifications: state.notifications,
     unreadCount,
     markNotificationRead,

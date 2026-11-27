@@ -24,6 +24,7 @@ import {
   Type as TypeIcon,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
+import { useSlidingIndicator } from "../hooks/useSlidingIndicator";
 import { convertAmount, CURRENCY_SYMBOLS, formatMoney } from "../lib/currency";
 import { getShortTimezoneLabel } from "../lib/localization";
 import type {
@@ -162,6 +163,11 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
   const [layoutName, setLayoutName] = useState("");
 
   const overlayRef = useRef<HTMLDivElement>(null);
+  const {
+    containerRef: tfContainerRef,
+    setItemRef: setTfItemRef,
+    indicator: tfIndicator,
+  } = useSlidingIndicator<Timeframe>(timeframe);
 
   const conv = (val?: number): number | undefined => {
     if (val === undefined) return undefined;
@@ -555,25 +561,38 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
   const forecastColor = isPositive ? "var(--qp-bull)" : "var(--qp-bear)";
 
   return (
-    <div className="rounded-lg border qp-border qp-surface overflow-hidden">
+    <div className="rounded-xl border qp-border qp-surface overflow-hidden">
       {/* Chart Top Control Bar */}
-      <div className="px-3.5 py-2.5 border-b qp-border flex flex-wrap items-center justify-between gap-2.5">
-        {/* Historical Timeframe Selector */}
-        <div className="flex items-center gap-0.5 p-0.5 rounded-md border qp-border qp-surface-2">
+      <div className="px-4 py-3 border-b qp-border flex flex-wrap items-center justify-between gap-3">
+        {/* Historical Timeframe Selector with GPU-Composited Sliding Underline */}
+        <div
+          ref={tfContainerRef}
+          className="qp-scroll-snap relative flex items-center gap-0.5 border-b qp-border max-w-full overflow-x-auto"
+        >
           {TIMEFRAMES.map((tf) => (
             <button
               key={tf}
+              ref={setTfItemRef(tf)}
               type="button"
               onClick={() => setTimeframe(tf)}
-              className={`px-2 py-1 text-[11px] font-mono font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
-                timeframe === tf
-                  ? "qp-surface qp-text border qp-border"
-                  : "qp-text-muted hover:qp-text border border-transparent"
+              className={`qp-tactile snap-start min-h-[44px] md:min-h-0 px-3 md:px-2.5 py-2 md:py-1.5 text-[11px] font-mono font-medium whitespace-nowrap shrink-0 ${
+                timeframe === tf ? "qp-text font-semibold" : "qp-text-muted hover:qp-text"
               }`}
             >
               {tf}
             </button>
           ))}
+          <span
+            aria-hidden="true"
+            className="qp-sliding-indicator pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] rounded-full"
+            style={{
+              backgroundColor: "var(--qp-accent)",
+              transform: `translate3d(${tfIndicator.left}px, 0, 0) scaleX(${
+                tfIndicator.ready ? tfIndicator.scaleX : 0
+              })`,
+              opacity: tfIndicator.ready ? 1 : 0,
+            }}
+          />
         </div>
 
         {/* AI Forecast Horizon Overlay Selector */}
@@ -585,7 +604,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                 key={opt.id}
                 type="button"
                 onClick={() => setForecastHorizon(opt.id)}
-                className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                className={`qp-tactile min-h-[38px] md:min-h-0 px-2.5 py-1 text-[11px] font-medium rounded whitespace-nowrap shrink-0 ${
                   active
                     ? "font-semibold"
                     : "qp-text-muted hover:qp-text"
@@ -603,12 +622,12 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
         </div>
 
         {/* Chart Style + Indicators + Save Layout */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center p-0.5 rounded-md border qp-border qp-surface-2">
+        <div className="qp-scroll-snap flex items-center gap-1.5 max-w-full overflow-x-auto pb-0.5 md:pb-0">
+          <div className="flex items-center p-0.5 rounded-md border qp-border qp-surface-2 shrink-0 snap-start">
             <button
               type="button"
               onClick={() => setChartStyle("area")}
-              className={`px-2 py-1 text-[11px] font-medium rounded ${
+              className={`qp-tactile min-h-[36px] md:min-h-0 px-2.5 md:px-2 py-1 text-[11px] font-medium rounded ${
                 chartStyle === "area" ? "qp-surface qp-text" : "qp-text-muted hover:qp-text"
               }`}
             >
@@ -617,7 +636,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
             <button
               type="button"
               onClick={() => setChartStyle("candles")}
-              className={`px-2 py-1 text-[11px] font-medium rounded ${
+              className={`qp-tactile min-h-[36px] md:min-h-0 px-2.5 md:px-2 py-1 text-[11px] font-medium rounded ${
                 chartStyle === "candles" ? "qp-surface qp-text" : "qp-text-muted hover:qp-text"
               }`}
             >
@@ -630,7 +649,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
               key={ind.key}
               type="button"
               onClick={() => toggleIndicator(ind.key)}
-              className={`px-2 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap shrink-0 ${
+              className={`qp-tactile snap-start min-h-[38px] md:min-h-0 px-2.5 md:px-2 py-1 text-[11px] font-medium rounded border whitespace-nowrap shrink-0 ${
                 indicators[ind.key]
                   ? "border-[var(--qp-accent)] qp-text qp-surface-2"
                   : "qp-border qp-text-muted hover:qp-text"
@@ -646,7 +665,7 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
               setLayoutName(`${stock.symbol} ${timeframe} ${forecastHorizon}`);
               setLayoutModalOpen(true);
             }}
-            className="px-2.5 py-1 text-[11px] font-medium rounded border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] qp-text-secondary flex items-center gap-1 whitespace-nowrap shrink-0"
+            className="qp-tactile snap-start min-h-[38px] md:min-h-0 px-2.5 py-1 text-[11px] font-medium rounded border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] qp-text-secondary flex items-center gap-1 whitespace-nowrap shrink-0"
           >
             <BookmarkPlus className="w-3.5 h-3.5" />
             Save Layout
@@ -889,7 +908,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       strokeWidth={1}
                       strokeDasharray="3 3"
                       dot={false}
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                     <Line
                       yAxisId="price"
@@ -899,7 +920,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       strokeWidth={1}
                       strokeDasharray="3 3"
                       dot={false}
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                   </>
                 )}
@@ -914,7 +937,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                     strokeWidth={2}
                     fill="url(#qpPriceFill)"
                     dot={false}
-                    isAnimationActive={false}
+                    isAnimationActive={true}
+                    animationDuration={220}
+                    animationEasing="ease-out"
                     connectNulls={false}
                   />
                 ) : (
@@ -936,7 +961,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       stroke="#f59e0b"
                       strokeWidth={1.4}
                       dot={false}
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                     <Line
                       yAxisId="price"
@@ -945,7 +972,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       stroke="#8b5cf6"
                       strokeWidth={1.4}
                       dot={false}
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                   </>
                 )}
@@ -959,7 +988,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       dataKey="forecastBand"
                       stroke="none"
                       fill="url(#qpForecastCone)"
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                     <Line
                       yAxisId="price"
@@ -970,7 +1001,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       strokeWidth={1}
                       strokeDasharray="2 3"
                       dot={false}
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                     <Line
                       yAxisId="price"
@@ -981,7 +1014,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       strokeWidth={1}
                       strokeDasharray="2 3"
                       dot={false}
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                     <Line
                       yAxisId="price"
@@ -991,7 +1026,9 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
                       strokeWidth={2.2}
                       strokeDasharray="6 3"
                       dot={false}
-                      isAnimationActive={false}
+                      isAnimationActive={true}
+                      animationDuration={220}
+                      animationEasing="ease-out"
                     />
                   </>
                 )}
@@ -1128,75 +1165,110 @@ export const InteractiveChart: React.FC<InteractiveChartProps> = ({ stock, bars,
             </span>
           </div>
 
-          {/* Optional RSI Sub-Pane */}
-          {indicators.rsi && (
-            <div className="border-t qp-border px-3 py-2">
-              <div className="flex items-center justify-between text-[11px] font-mono mb-1">
-                <span className="qp-text-secondary font-medium">RSI (14)</span>
-                <span className={signal.rsi14 >= 70 ? "qp-bear" : signal.rsi14 <= 30 ? "qp-bull" : "qp-text"}>
-                  {signal.rsi14.toFixed(1)}
-                </span>
-              </div>
-              <div className="h-24 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={chartData.filter((d) => !d.isForecast)} margin={{ top: 4, right: 14, left: 6, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--qp-chart-grid)" vertical={false} />
-                    <YAxis
-                      orientation="right"
-                      domain={[0, 100]}
-                      ticks={[30, 50, 70]}
-                      tick={{ fill: "var(--qp-chart-axis)", fontSize: 10, fontFamily: "JetBrains Mono" }}
-                      width={68}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <ReferenceLine y={70} stroke="var(--qp-bear)" strokeDasharray="3 3" strokeOpacity={0.5} />
-                    <ReferenceLine y={30} stroke="var(--qp-bull)" strokeDasharray="3 3" strokeOpacity={0.5} />
-                    <Line type="monotone" dataKey="rsi" stroke="#38bdf8" strokeWidth={1.6} dot={false} isAnimationActive={false} />
-                  </ComposedChart>
-                </ResponsiveContainer>
+          {/* Optional RSI Sub-Pane (Smooth Accordion Morph) */}
+          <div className="qp-accordion" data-open={indicators.rsi ? "true" : "false"}>
+            <div className="qp-accordion-inner">
+              <div className="border-t qp-border px-3 py-2">
+                <div className="flex items-center justify-between text-[11px] font-mono mb-1">
+                  <span className="qp-text-secondary font-medium">RSI (14)</span>
+                  <span className={signal.rsi14 >= 70 ? "qp-bear" : signal.rsi14 <= 30 ? "qp-bull" : "qp-text"}>
+                    {signal.rsi14.toFixed(1)}
+                  </span>
+                </div>
+                <div className="h-24 w-full">
+                  {indicators.rsi && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart data={chartData.filter((d) => !d.isForecast)} margin={{ top: 4, right: 14, left: 6, bottom: 0 }}>
+                        <CartesianGrid stroke="var(--qp-chart-grid)" vertical={false} />
+                        <YAxis
+                          orientation="right"
+                          domain={[0, 100]}
+                          ticks={[30, 50, 70]}
+                          tick={{ fill: "var(--qp-chart-axis)", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                          width={68}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <ReferenceLine y={70} stroke="var(--qp-bear)" strokeDasharray="3 3" strokeOpacity={0.5} />
+                        <ReferenceLine y={30} stroke="var(--qp-bull)" strokeDasharray="3 3" strokeOpacity={0.5} />
+                        <Line
+                          type="monotone"
+                          dataKey="rsi"
+                          stroke="#38bdf8"
+                          strokeWidth={1.6}
+                          dot={false}
+                          isAnimationActive={true}
+                          animationDuration={220}
+                          animationEasing="ease-out"
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
               </div>
             </div>
-          )}
+          </div>
 
-          {/* Optional MACD Sub-Pane */}
-          {indicators.macd && (
-            <div className="border-t qp-border px-3 py-2">
-              <div className="flex items-center justify-between text-[11px] font-mono mb-1">
-                <span className="qp-text-secondary font-medium">MACD (12, 26, 9)</span>
-                <span className={signal.macdValue >= signal.macdSignal ? "qp-bull" : "qp-bear"}>
-                  {signal.macdValue.toFixed(2)} / Signal {signal.macdSignal.toFixed(2)}
-                </span>
-              </div>
-              <div className="h-24 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={chartData.filter((d) => !d.isForecast)} margin={{ top: 4, right: 14, left: 6, bottom: 0 }}>
-                    <CartesianGrid stroke="var(--qp-chart-grid)" vertical={false} />
-                    <YAxis
-                      orientation="right"
-                      tick={{ fill: "var(--qp-chart-axis)", fontSize: 10, fontFamily: "JetBrains Mono" }}
-                      width={68}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <ReferenceLine y={0} stroke="var(--qp-border-strong)" />
-                    <Bar dataKey="macdHist" barSize={3} isAnimationActive={false}>
-                      {chartData
-                        .filter((d) => !d.isForecast)
-                        .map((pt, i) => (
-                          <Cell
-                            key={`mh-${i}`}
-                            fill={(pt.macdHist ?? 0) >= 0 ? "rgba(16,185,129,0.55)" : "rgba(239,68,68,0.55)"}
-                          />
-                        ))}
-                    </Bar>
-                    <Line type="monotone" dataKey="macd" stroke="#3b82f6" strokeWidth={1.4} dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="macdSignal" stroke="#f59e0b" strokeWidth={1.2} dot={false} isAnimationActive={false} />
-                  </ComposedChart>
-                </ResponsiveContainer>
+          {/* Optional MACD Sub-Pane (Smooth Accordion Morph) */}
+          <div className="qp-accordion" data-open={indicators.macd ? "true" : "false"}>
+            <div className="qp-accordion-inner">
+              <div className="border-t qp-border px-3 py-2">
+                <div className="flex items-center justify-between text-[11px] font-mono mb-1">
+                  <span className="qp-text-secondary font-medium">MACD (12, 26, 9)</span>
+                  <span className={signal.macdValue >= signal.macdSignal ? "qp-bull" : "qp-bear"}>
+                    {signal.macdValue.toFixed(2)} / Signal {signal.macdSignal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="h-24 w-full">
+                  {indicators.macd && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart data={chartData.filter((d) => !d.isForecast)} margin={{ top: 4, right: 14, left: 6, bottom: 0 }}>
+                        <CartesianGrid stroke="var(--qp-chart-grid)" vertical={false} />
+                        <YAxis
+                          orientation="right"
+                          tick={{ fill: "var(--qp-chart-axis)", fontSize: 10, fontFamily: "JetBrains Mono" }}
+                          width={68}
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <ReferenceLine y={0} stroke="var(--qp-border-strong)" />
+                        <Bar dataKey="macdHist" barSize={3} isAnimationActive={false}>
+                          {chartData
+                            .filter((d) => !d.isForecast)
+                            .map((pt, i) => (
+                              <Cell
+                                key={`mh-${i}`}
+                                fill={(pt.macdHist ?? 0) >= 0 ? "rgba(16,185,129,0.55)" : "rgba(239,68,68,0.55)"}
+                              />
+                            ))}
+                        </Bar>
+                        <Line
+                          type="monotone"
+                          dataKey="macd"
+                          stroke="#3b82f6"
+                          strokeWidth={1.4}
+                          dot={false}
+                          isAnimationActive={true}
+                          animationDuration={220}
+                          animationEasing="ease-out"
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="macdSignal"
+                          stroke="#f59e0b"
+                          strokeWidth={1.2}
+                          dot={false}
+                          isAnimationActive={true}
+                          animationDuration={220}
+                          animationEasing="ease-out"
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
               </div>
             </div>
-          )}
+          </div>
         </div>
       </div>
     </div>

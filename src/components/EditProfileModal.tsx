@@ -164,16 +164,21 @@ export const EditProfileModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+      className="qp-backdrop-enter fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-profile-title"
       onClick={() => setEditProfileOpen(false)}
     >
       <div
-        className="w-full max-w-xl rounded-xl border qp-border-strong qp-surface shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+        className="qp-responsive-modal w-full max-w-xl rounded-t-2xl md:rounded-xl border-t md:border qp-border-strong qp-surface shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col pb-safe md:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Bottom-Sheet Handle */}
+        <div className="md:hidden flex justify-center pt-2.5 pb-0.5 shrink-0">
+          <span className="h-1 w-10 rounded-full bg-[var(--qp-border-strong)]" />
+        </div>
+
         <div className="px-5 py-4 border-b qp-border flex items-center justify-between">
           <div>
             <h2 id="edit-profile-title" className="font-display font-bold text-base qp-text">
@@ -195,7 +200,7 @@ export const EditProfileModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setEditProfileOpen(false)}
-            className="p-1.5 rounded-md qp-text-muted hover:qp-text hover:bg-[var(--qp-surface-hover)]"
+            className="qp-tactile h-10 w-10 md:h-8 md:w-8 rounded-md flex items-center justify-center qp-text-muted hover:qp-text hover:bg-[var(--qp-surface-hover)]"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -424,13 +429,13 @@ export const EditProfileModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setEditProfileOpen(false)}
-              className="h-9 px-4 rounded-md text-xs font-medium qp-text-muted hover:qp-text"
+              className="qp-tactile min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 rounded-md text-xs font-medium qp-text-muted hover:qp-text"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="h-9 px-5 rounded-md text-xs font-semibold"
+              className="qp-tactile min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-5 rounded-md text-xs font-semibold"
               style={{ backgroundColor: "var(--qp-accent)", color: "var(--qp-accent-contrast)" }}
             >
               Save Changes

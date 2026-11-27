@@ -180,3 +180,16 @@ export function clearActiveLocalSession(): void {
     // ignore
   }
 }
+
+export function deleteLocalAccount(authId: string): void {
+  try {
+    const accounts = loadAccounts().filter((a) => a.id !== authId);
+    saveAccounts(accounts);
+    const current = getActiveLocalSession();
+    if (current?.id === authId) {
+      clearActiveLocalSession();
+    }
+  } catch {
+    // ignore
+  }
+}

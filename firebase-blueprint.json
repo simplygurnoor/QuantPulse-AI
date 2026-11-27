@@ -317,6 +317,292 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PredictionAuditDoc": {
+      "title": "PredictionAuditDoc",
+      "description": "User-logged AI prediction audit entry tracking target accuracy against live prices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9.\\-\\^]{1,15}$"
+        },
+        "horizon": {
+          "type": "string",
+          "enum": ["7D", "30D", "1Y"]
+        },
+        "rating": {
+          "type": "string",
+          "enum": ["Strong Buy", "Accumulate", "Trim / Sell", "Strong Sell"]
+        },
+        "entryPriceNative": {
+          "type": "number"
+        },
+        "predictedPriceNative": {
+          "type": "number"
+        },
+        "actualPriceNative": {
+          "type": "number"
+        },
+        "errorMarginPct": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Hit", "Tracking", "Recalibrated"]
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "horizon",
+        "rating",
+        "entryPriceNative",
+        "predictedPriceNative",
+        "actualPriceNative",
+        "errorMarginPct",
+        "status",
+        "timestamp",
+        "createdAt"
+      ]
+    },
+    "SavedLayoutDoc": {
+      "title": "SavedLayoutDoc",
+      "description": "Saved custom Stock Terminal chart layout configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9.\\-\\^]{1,15}$"
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["1D", "1W", "1M", "6M", "1Y", "3Y", "5Y", "MAX"]
+        },
+        "forecastHorizon": {
+          "type": "string",
+          "enum": ["OFF", "7D", "30D", "1Y"]
+        },
+        "chartStyle": {
+          "type": "string",
+          "enum": ["area", "candles"]
+        },
+        "indicators": {
+          "type": "object",
+          "description": "Boolean indicator toggles (ema, bollinger, volume, rsi, macd)."
+        },
+        "savedAt": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "symbol",
+        "timeframe",
+        "forecastHorizon",
+        "chartStyle",
+        "indicators",
+        "savedAt",
+        "createdAt"
+      ]
+    },
+    "CommunityIdeaDoc": {
+      "title": "CommunityIdeaDoc",
+      "description": "Public multi-user trade thesis post shared across authenticated QuantPulse AI investors.",
+      "type": "object",
+      "properties": {
+        "authorAuthId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 20,
+          "pattern": "^QP-[0-9]{6}$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 36
+        },
+        "authorBadge": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "authorAvatar": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Z0-9.\\-\\^]{1,15}$"
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["Bullish", "Bearish"]
+        },
+        "timeframe": {
+          "type": "string",
+          "enum": ["7D Swing", "30D Trend", "1Y Position"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "thesis": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1200
+        },
+        "entryNative": {
+          "type": "number"
+        },
+        "targetNative": {
+          "type": "number"
+        },
+        "stopLossNative": {
+          "type": "number"
+        },
+        "upvotes": {
+          "type": "number"
+        },
+        "upvoterIds": {
+          "type": "array",
+          "description": "Bounded list of up to 200 Firebase Auth UIDs who upvoted this setup."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorAuthId",
+        "authorUid",
+        "authorName",
+        "authorHandle",
+        "authorBadge",
+        "authorAvatar",
+        "symbol",
+        "direction",
+        "timeframe",
+        "title",
+        "thesis",
+        "entryNative",
+        "targetNative",
+        "stopLossNative",
+        "upvotes",
+        "upvoterIds",
+        "visibility",
+        "createdAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommunityCommentDoc": {
+      "title": "CommunityCommentDoc",
+      "description": "Public comment attached to a Community trade idea.",
+      "type": "object",
+      "properties": {
+        "authorAuthId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "timestamp": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "authorAuthId",
+        "author",
+        "text",
+        "timestamp",
+        "visibility",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -339,6 +625,22 @@
     "/users/{userId}/notifications/{notificationId}": {
       "schema": { "$ref": "#/entities/NotificationDoc" },
       "description": "Owner-isolated watchlist daily briefs, catalyst alerts, and price trigger notifications."
+    },
+    "/users/{userId}/audits/{auditId}": {
+      "schema": { "$ref": "#/entities/PredictionAuditDoc" },
+      "description": "Owner-isolated AI prediction audit history."
+    },
+    "/users/{userId}/layouts/{layoutId}": {
+      "schema": { "$ref": "#/entities/SavedLayoutDoc" },
+      "description": "Owner-isolated saved Stock Terminal chart layouts."
+    },
+    "/community_ideas/{ideaId}": {
+      "schema": { "$ref": "#/entities/CommunityIdeaDoc" },
+      "description": "Public multi-user trade theses readable by signed-in users and editable by owners."
+    },
+    "/community_ideas/{ideaId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CommunityCommentDoc" },
+      "description": "Public replies attached to a Community trade idea."
     }
   }
 }

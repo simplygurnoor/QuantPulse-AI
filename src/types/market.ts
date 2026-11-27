@@ -2,7 +2,7 @@ export type CurrencyCode = "USD" | "INR" | "EUR";
 
 export type ThemeMode = "dark-slate" | "midnight-oled" | "tv-dark" | "light";
 
-export type AppView = "home" | "terminal" | "news" | "portfolio" | "community" | "profile";
+export type AppView = "home" | "terminal" | "compare" | "news" | "portfolio" | "community" | "profile";
 
 export type Timeframe = "1D" | "1W" | "1M" | "6M" | "1Y" | "3Y" | "5Y" | "MAX";
 
@@ -100,6 +100,9 @@ export interface NewsCatalystItem {
   actual7dPct?: number;
   calibrationStatus: "Hit" | "Miss" | "Pending";
   calibrationNote: string;
+  tier?: 1 | 2 | 3;
+  tierLabel?: string;
+  decayWeight?: number;
 }
 
 export interface QuantSignal {
@@ -137,6 +140,21 @@ export interface QuantSignal {
   newsSentimentAggregate: number;
   calibratedSentimentWeight: number;
   newsHitRate: number;
+  regime: "Trending" | "Range-Bound";
+  volumeRatio20: number;
+  volumeConfirmed: boolean;
+  zScore20: number;
+  relativeStrengthPct: number;
+  benchmarkSymbol: "^NSEI" | "^IXIC" | "^GSPC";
+  atr14: number;
+  atrPct: number;
+  targetCone30d: {
+    low: number;
+    base: number;
+    high: number;
+  };
+  rolling30dHitRate: number;
+  effectiveWeights: IndicatorWeights;
   reasoningSummary: string;
   forecast7d: OHLCVBar[];
   forecast30d: OHLCVBar[];
@@ -208,6 +226,7 @@ export interface SavedChartLayout {
 
 export interface CommunityIdea {
   id: string;
+  authorAuthId?: string;
   authorUid: string;
   authorName: string;
   authorHandle: string;
@@ -223,9 +242,11 @@ export interface CommunityIdea {
   stopLossNative: number;
   createdAt: string;
   upvotes: number;
+  upvoterIds?: string[];
   upvotedByMe?: boolean;
   comments: Array<{
     id: string;
+    authorAuthId?: string;
     author: string;
     text: string;
     timestamp: string;
@@ -303,6 +324,29 @@ export interface AICommandCard {
   keyRisk: string;
 }
 
+export interface ForexOutlookSnapshot {
+  pair: string;
+  spotRate: string;
+  direction: string;
+  supportLevel: string;
+  resistanceLevel: string;
+  dxyTrend: string;
+  crudeOil: string;
+  rateDifferential: string;
+  horizonOutlook: string;
+}
+
+export interface MacroBenchmarkMap {
+  [symbol: string]: {
+    symbol: string;
+    label: string;
+    price: number;
+    changePct: number;
+    return20dPct: number;
+    updatedAt: number;
+  };
+}
+
 export interface AICommandResponse {
   headline: string;
   answer: string;
@@ -311,5 +355,10 @@ export interface AICommandResponse {
   keyCatalysts: string[];
   marketRegime: string;
   cards: AICommandCard[];
+  category?: "forex" | "stock" | "macro";
+  forexSnapshot?: ForexOutlookSnapshot;
   isFallback?: boolean;
+  cached?: boolean;
+  latencyMs?: number;
+  modelUsed?: string;
 }

@@ -4,32 +4,36 @@
 @layer base {
   :root,
   [data-theme="dark-slate"] {
-    --qp-bg: #0b0f19;
-    --qp-surface: #111827;
-    --qp-surface-2: #161f32;
-    --qp-surface-hover: #1c2740;
-    --qp-border: #1e293b;
-    --qp-border-strong: #2d3b55;
+    --qp-bg: #0a0e17;
+    --qp-surface: #0f1523;
+    --qp-surface-2: #151d2e;
+    --qp-surface-hover: #1b253a;
+    --qp-border: rgba(255, 255, 255, 0.06);
+    --qp-border-strong: rgba(255, 255, 255, 0.13);
     --qp-text: #f8fafc;
     --qp-text-secondary: #cbd5e1;
-    --qp-text-muted: #7e8da4;
+    --qp-text-muted: #7c8ba1;
     --qp-accent: #10b981;
     --qp-accent-contrast: #04130d;
     --qp-bull: #10b981;
     --qp-bear: #ef4444;
     --qp-warn: #f59e0b;
     --qp-blue: #3b82f6;
-    --qp-chart-grid: rgba(148, 163, 184, 0.1);
-    --qp-chart-axis: #7e8da4;
+    --qp-chart-grid: rgba(148, 163, 184, 0.08);
+    --qp-chart-axis: #7c8ba1;
+    --qp-shimmer-base: rgba(255, 255, 255, 0.04);
+    --qp-shimmer-beam: rgba(255, 255, 255, 0.11);
+    --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    --qp-ease: var(--ease-fluid);
   }
 
   [data-theme="midnight-oled"] {
     --qp-bg: #000000;
-    --qp-surface: #090b10;
-    --qp-surface-2: #11141d;
-    --qp-surface-hover: #181d29;
-    --qp-border: #1b202e;
-    --qp-border-strong: #293145;
+    --qp-surface: #080a0f;
+    --qp-surface-2: #10141e;
+    --qp-surface-hover: #171d2b;
+    --qp-border: rgba(255, 255, 255, 0.065);
+    --qp-border-strong: rgba(255, 255, 255, 0.14);
     --qp-text: #ffffff;
     --qp-text-secondary: #d1d5db;
     --qp-text-muted: #768096;
@@ -39,37 +43,45 @@
     --qp-bear: #ef4444;
     --qp-warn: #f59e0b;
     --qp-blue: #38bdf8;
-    --qp-chart-grid: rgba(148, 163, 184, 0.08);
+    --qp-chart-grid: rgba(148, 163, 184, 0.07);
     --qp-chart-axis: #768096;
+    --qp-shimmer-base: rgba(255, 255, 255, 0.04);
+    --qp-shimmer-beam: rgba(255, 255, 255, 0.12);
+    --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    --qp-ease: var(--ease-fluid);
   }
 
   [data-theme="tv-dark"] {
-    --qp-bg: #131722;
-    --qp-surface: #1e222d;
-    --qp-surface-2: #252a38;
-    --qp-surface-hover: #2a2e39;
-    --qp-border: #2a2e39;
-    --qp-border-strong: #363a45;
-    --qp-text: #d1d4dc;
-    --qp-text-secondary: #b2b5be;
-    --qp-text-muted: #787b86;
+    --qp-bg: #121620;
+    --qp-surface: #1a1f2b;
+    --qp-surface-2: #222836;
+    --qp-surface-hover: #293040;
+    --qp-border: rgba(255, 255, 255, 0.07);
+    --qp-border-strong: rgba(255, 255, 255, 0.14);
+    --qp-text: #d7dbe4;
+    --qp-text-secondary: #aeb4c2;
+    --qp-text-muted: #787d8a;
     --qp-accent: #2962ff;
     --qp-accent-contrast: #ffffff;
     --qp-bull: #089981;
     --qp-bear: #f23645;
     --qp-warn: #ff9800;
     --qp-blue: #2962ff;
-    --qp-chart-grid: rgba(209, 212, 220, 0.07);
-    --qp-chart-axis: #787b86;
+    --qp-chart-grid: rgba(209, 212, 220, 0.06);
+    --qp-chart-axis: #787d8a;
+    --qp-shimmer-base: rgba(255, 255, 255, 0.045);
+    --qp-shimmer-beam: rgba(255, 255, 255, 0.11);
+    --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    --qp-ease: var(--ease-fluid);
   }
 
   [data-theme="light"] {
-    --qp-bg: #f4f6f9;
+    --qp-bg: #f5f7fa;
     --qp-surface: #ffffff;
     --qp-surface-2: #f8fafc;
     --qp-surface-hover: #f1f5f9;
-    --qp-border: #e2e8f0;
-    --qp-border-strong: #cbd5e1;
+    --qp-border: rgba(15, 23, 42, 0.08);
+    --qp-border-strong: rgba(15, 23, 42, 0.16);
     --qp-text: #0f172a;
     --qp-text-secondary: #334155;
     --qp-text-muted: #64748b;
@@ -79,16 +91,151 @@
     --qp-bear: #dc2626;
     --qp-warn: #d97706;
     --qp-blue: #2563eb;
-    --qp-chart-grid: rgba(15, 23, 42, 0.07);
+    --qp-chart-grid: rgba(15, 23, 42, 0.06);
     --qp-chart-axis: #64748b;
+    --qp-shimmer-base: rgba(15, 23, 42, 0.05);
+    --qp-shimmer-beam: rgba(15, 23, 42, 0.11);
+    --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+    --qp-ease: var(--ease-fluid);
   }
 
-  html,
+  :root,
+  [data-theme] {
+    --bg-canvas: var(--qp-bg);
+    --bg-surface: var(--qp-surface);
+    --bg-elevated: var(--qp-surface-2);
+    --border-subtle: var(--qp-border);
+    --text-primary: var(--qp-text);
+    --text-secondary: var(--qp-text-secondary);
+    --text-muted: var(--qp-text-muted);
+  }
+
+  *,
+  *::before,
+  *::after {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    overflow-y: auto;
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    overscroll-behavior: auto;
+    caret-color: transparent;
+  }
+
   body {
+    margin: 0;
+    min-height: 100dvh;
+    max-width: 100%;
+    overflow-x: clip;
+    overflow-y: visible;
     background-color: var(--qp-bg);
     color: var(--qp-text);
     font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     letter-spacing: 0.005em;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior: auto;
+    caret-color: transparent;
+  }
+
+  #root {
+    min-height: 100dvh;
+    max-width: 100%;
+    overflow: visible;
+  }
+
+  /* Restore blinking caret & text selection strictly inside editable inputs */
+  input,
+  textarea,
+  select,
+  [contenteditable="true"] {
+    caret-color: auto;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* Prevent accidental text selection, tap dots, or caret blinking on UI chrome & clickable surfaces */
+  button,
+  a,
+  [role="button"],
+  nav,
+  header,
+  aside,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  label,
+  summary,
+  th,
+  kbd,
+  svg,
+  img {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button *,
+  a *,
+  [role="button"] *,
+  tr.cursor-pointer,
+  tr.cursor-pointer * {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Keep natural text selection inside readable prose, AI research answers, and articles */
+  article,
+  p,
+  li,
+  blockquote,
+  pre,
+  code,
+  .qp-selectable {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  button p,
+  button li,
+  button span,
+  [role="button"] p,
+  [role="button"] li,
+  [role="button"] span,
+  a p,
+  a span {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Zero mouse-click/tap focus outlines; show crisp focus ring strictly for keyboard Tab navigation */
+  *:focus {
+    outline: none;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--qp-accent);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
   }
 
   h1,
@@ -106,6 +253,21 @@
   }
 }
 
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Fluid clamp() Typography for Hero Headings & Live Prices */
+.qp-fluid-h1 {
+  font-size: clamp(1.375rem, 2.2vw + 0.65rem, 2rem);
+  line-height: 1.18;
+}
+
+.qp-fluid-price {
+  font-size: clamp(1.5rem, 2.4vw + 0.6rem, 2.125rem);
+  line-height: 1.1;
+}
+
 /* Custom sleek scrollbars for terminal panels */
 ::-webkit-scrollbar {
   width: 6px;
@@ -120,6 +282,16 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--qp-text-muted);
+}
+
+/* Horizontal momentum scroll with snap points for mobile pills & timeframes */
+.qp-scroll-snap {
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.qp-scroll-snap::-webkit-scrollbar {
+  display: none;
 }
 
 /* Semantic surface utility helpers */
@@ -158,4 +330,318 @@
 }
 .qp-blue {
   color: var(--qp-blue);
+}
+
+/* ============================================================================
+   GPU-Accelerated 60fps Motion Engine (--ease-fluid: cubic-bezier(0.22, 1, 0.36, 1))
+   Strictly animates compositor-only properties (transform & opacity) and clears
+   transforms cleanly at rest (`transform: none`) so fixed modals & scroll work natively.
+   ============================================================================ */
+
+@keyframes qpViewEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes qpBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes qpModalEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes qpDrawerRightEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes qpSheetUpEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes qpPopoverEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes qpShimmerSweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes qpTickUp {
+  0% {
+    background-color: rgba(16, 185, 129, 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes qpTickDown {
+  0% {
+    background-color: rgba(239, 68, 68, 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.qp-view-enter {
+  animation: qpViewEnter 220ms var(--ease-fluid);
+}
+
+.qp-backdrop-enter {
+  animation: qpBackdropEnter 180ms ease-out;
+}
+
+.qp-modal-enter {
+  animation: qpModalEnter 180ms var(--ease-fluid);
+}
+
+.qp-drawer-right-enter {
+  animation: qpDrawerRightEnter 220ms var(--ease-fluid);
+}
+
+.qp-sheet-up-enter {
+  animation: qpSheetUpEnter 240ms var(--ease-fluid);
+}
+
+/* Mobile bottom-sheet slide-up (< 768px) + Desktop right-slide or spring modal (>= 768px) */
+@media (max-width: 767px) {
+  .qp-responsive-drawer {
+    animation: qpSheetUpEnter 240ms var(--ease-fluid);
+  }
+  .qp-responsive-modal {
+    animation: qpSheetUpEnter 240ms var(--ease-fluid);
+  }
+}
+@media (min-width: 768px) {
+  .qp-responsive-drawer {
+    animation: qpDrawerRightEnter 220ms var(--ease-fluid);
+  }
+  .qp-responsive-modal {
+    animation: qpModalEnter 180ms var(--ease-fluid);
+  }
+}
+
+.qp-popover-enter {
+  animation: qpPopoverEnter 180ms var(--ease-fluid);
+}
+
+/* GPU-composited sliding tab underline / pill background (transform + opacity ONLY) */
+.qp-sliding-indicator {
+  transform-origin: left center;
+  transition:
+    transform 200ms var(--ease-fluid),
+    opacity 150ms ease-out;
+  will-change: transform, opacity;
+}
+
+/* Smooth CSS Grid row accordion — strictly non-interactive & hidden when closed */
+.qp-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms var(--ease-fluid),
+    opacity 180ms ease-out,
+    visibility 0s linear 220ms;
+}
+.qp-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    grid-template-rows 220ms var(--ease-fluid),
+    opacity 180ms ease-out,
+    visibility 0s linear 0s;
+}
+.qp-accordion > .qp-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Smooth Desktop Workspace Grid + GPU Sidebar Slide/Fade */
+@media (min-width: 768px) {
+  .qp-workspace-grid {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    transition: grid-template-columns 220ms var(--ease-fluid);
+  }
+  .qp-workspace-grid[data-sidebar-open="false"] {
+    grid-template-columns: 0px minmax(0, 1fr);
+  }
+}
+
+.qp-sidebar-content {
+  transition:
+    transform 220ms var(--ease-fluid),
+    opacity 180ms ease-out;
+}
+
+/* Tactile button & pill micro-interaction (150ms GPU transform) */
+.qp-tactile {
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 150ms var(--ease-fluid),
+    border-color 150ms ease-out,
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.qp-tactile:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Subtle institutional card hover elevation + tactile press */
+.qp-card-lift {
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 150ms var(--ease-fluid),
+    border-color 160ms ease-out,
+    background-color 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+.qp-card-lift:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--qp-border-strong);
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.55);
+}
+.qp-card-lift:active {
+  transform: scale(0.98);
+}
+
+/* Smooth Recharts Crosshair Tooltip Glide — pointer-events: none prevents hover flicker or click blocking */
+.recharts-tooltip-wrapper {
+  pointer-events: none !important;
+  transition:
+    transform 120ms var(--ease-fluid),
+    opacity 120ms ease-out !important;
+}
+
+/* Gemini-style sweeping light-beam shimmer text */
+.qp-gemini-shimmer-text {
+  background: linear-gradient(
+    110deg,
+    var(--qp-text-muted) 15%,
+    var(--qp-text) 42%,
+    var(--qp-accent) 50%,
+    var(--qp-text) 58%,
+    var(--qp-text-muted) 85%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: qpShimmerSweep 1.6s linear infinite;
+}
+
+/* Crisp light-beam skeleton shimmer */
+.qp-shimmer-block {
+  background: linear-gradient(
+    110deg,
+    var(--qp-shimmer-base) 25%,
+    var(--qp-shimmer-beam) 50%,
+    var(--qp-shimmer-base) 75%
+  );
+  background-size: 220% 100%;
+  animation: qpShimmerSweep 1.5s linear infinite;
+}
+
+/* Gentle 300ms live price tick highlight fade */
+.qp-tick-up {
+  animation: qpTickUp 300ms ease-out forwards;
+  color: var(--qp-bull);
+}
+.qp-tick-down {
+  animation: qpTickDown 300ms ease-out forwards;
+  color: var(--qp-bear);
+}
+
+/* Respect user reduced-motion accessibility preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  .qp-view-enter,
+  .qp-backdrop-enter,
+  .qp-modal-enter,
+  .qp-drawer-right-enter,
+  .qp-sheet-up-enter,
+  .qp-responsive-drawer,
+  .qp-responsive-modal,
+  .qp-popover-enter,
+  .qp-gemini-shimmer-text,
+  .qp-shimmer-block,
+  .qp-tick-up,
+  .qp-tick-down {
+    animation: none !important;
+  }
+  .qp-gemini-shimmer-text {
+    color: var(--qp-text-secondary) !important;
+    background: none !important;
+    -webkit-background-clip: initial !important;
+    background-clip: initial !important;
+  }
+  .qp-accordion,
+  .qp-workspace-grid,
+  .qp-sidebar-content,
+  .qp-sliding-indicator,
+  .qp-tactile,
+  .qp-card-lift,
+  .recharts-tooltip-wrapper {
+    transition: none !important;
+  }
+  .qp-card-lift:hover,
+  .qp-card-lift:active,
+  .qp-tactile:active {
+    transform: none !important;
+  }
 }

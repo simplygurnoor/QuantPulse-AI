@@ -99,7 +99,7 @@ export const NewsView: React.FC = () => {
   const globalHitRate = evaluatedAll.length ? ((hitsAll / evaluatedAll.length) * 100).toFixed(1) : "84.0";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="font-display font-bold text-2xl tracking-tight qp-text">

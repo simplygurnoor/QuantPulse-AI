@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Award,
   Bell,
   Check,
@@ -9,10 +10,17 @@ import {
   FileJson,
   FolderOpen,
   Globe,
+  Keyboard,
+  Loader2,
   LogOut,
+  MailCheck,
+  MessageSquare,
+  Newspaper,
+  RefreshCw,
   SlidersHorizontal,
   Trash2,
   UserCog,
+  X,
   XCircle,
 } from "lucide-react";
 import { useApp } from "../context/AppContext";
@@ -24,18 +32,44 @@ import {
   TIMEZONE_OPTIONS,
   type TimeFormatMode,
 } from "../lib/localization";
-import type { CurrencyCode, RiskTolerance } from "../types/market";
+import type { CurrencyCode, RiskTolerance, ThemeMode } from "../types/market";
 import { CompanyLogo } from "./CompanyLogo";
+import { PWAInstallButton } from "./PWAInstallButton";
 
 const RISK_LEVELS: RiskTolerance[] = ["Conservative", "Moderate", "Aggressive"];
+const THEME_OPTIONS: Array<{ id: ThemeMode; label: string }> = [
+  { id: "dark-slate", label: "Dark Slate" },
+  { id: "midnight-oled", label: "Midnight OLED" },
+  { id: "tv-dark", label: "TV Dark+" },
+  { id: "light", label: "Light" },
+];
+
+const PROFILE_SHORTCUTS: Array<{ keys: string[]; label: string }> = [
+  { keys: ["Ctrl", "K"], label: "Focus AI Command & Search Bar (Cmd+K on Mac)" },
+  { keys: ["/"], label: "Quick-focus AI Command Bar" },
+  { keys: ["1"], label: "Market Feed" },
+  { keys: ["2"], label: "Stock Focus Terminal" },
+  { keys: ["3"], label: "Side-by-Side Compare" },
+  { keys: ["4"], label: "Portfolio & Trade Ledger" },
+  { keys: ["5"], label: "Community Trade Ideas" },
+  { keys: ["W"], label: "Toggle Watchlist Sidebar" },
+  { keys: ["Esc"], label: "Close active modal, drawer, or dropdown" },
+  { keys: ["?"], label: "Toggle Shortcuts Cheat Sheet" },
+];
 
 export const ProfileView: React.FC = () => {
   const {
     profile,
     authUser,
     signOutUser,
+    resendVerificationEmail,
+    refreshEmailVerification,
+    deleteAccount,
     updateProfile,
     setEditProfileOpen,
+    setActiveView,
+    theme,
+    setTheme,
     portfolio,
     trades,
     watchlist,
@@ -60,6 +94,11 @@ export const ProfileView: React.FC = () => {
   } = useApp();
 
   const [copiedUid, setCopiedUid] = useState(false);
+  const [verifyingEmail, setVerifyingEmail] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const realStats = useMemo(() => {
     let invested = 0;
@@ -88,10 +127,111 @@ export const ProfileView: React.FC = () => {
     setTimeout(() => setCopiedUid(false), 1800);
   };
 
+  const handleConfirmDeleteAccount = async () => {
+    if (deleteConfirmText.trim().toUpperCase() !== "DELETE") return;
+    setDeleteError(null);
+    setDeletingAccount(true);
+    try {
+      const res = await deleteAccount();
+      if (!res.ok) {
+        setDeleteError(res.error);
+      } else {
+        setDeleteModalOpen(false);
+      }
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      {/* Email Verification Cloud Sync Banner for unverified Email/Password Firebase accounts */}
+      {authUser?.provider === "firebase-email" && !authUser.emailVerified && (
+        <section className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <MailCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-xs sm:text-sm font-bold qp-text">
+                Verify your email to activate Cloud Firestore Sync
+              </h2>
+              <p className="text-xs qp-text-secondary mt-0.5">
+                We sent a verification link to <span className="font-mono">{authUser.email}</span>. Verify your inbox so your watchlist, portfolio, trades, and community posts sync across all devices.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void resendVerificationEmail()}
+              className="h-8 px-3 rounded-lg border qp-border qp-surface text-xs font-semibold qp-text hover:bg-[var(--qp-surface-hover)]"
+            >
+              Resend Link
+            </button>
+            <button
+              type="button"
+              disabled={verifyingEmail}
+              onClick={async () => {
+                setVerifyingEmail(true);
+                await refreshEmailVerification();
+                setVerifyingEmail(false);
+              }}
+              className="h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5"
+              style={{ backgroundColor: "var(--qp-accent)", color: "var(--qp-accent-contrast)" }}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${verifyingEmail ? "animate-spin" : ""}`} />
+              I&apos;ve Verified
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Mobile-Only Quick Access & Appearance Section (< 768px) */}
+      <section className="md:hidden rounded-lg border qp-border qp-surface p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display font-bold text-sm qp-text">Workspace &amp; Appearance</h2>
+          <PWAInstallButton compact />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveView("community")}
+            className="h-11 px-3 rounded-lg border qp-border qp-surface-2 flex items-center justify-center gap-2 text-xs font-semibold qp-text"
+          >
+            <MessageSquare className="w-4 h-4 qp-bull" />
+            Community Ideas
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView("news")}
+            className="h-11 px-3 rounded-lg border qp-border qp-surface-2 flex items-center justify-center gap-2 text-xs font-semibold qp-text"
+          >
+            <Newspaper className="w-4 h-4 qp-blue" />
+            Market News
+          </button>
+        </div>
+        <div className="space-y-1.5">
+          <span className="text-[11px] font-medium qp-text-muted">Theme</span>
+          <div className="grid grid-cols-2 gap-2">
+            {THEME_OPTIONS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTheme(t.id)}
+                className={`h-9 rounded-md border text-xs font-semibold transition-colors ${
+                  theme === t.id
+                    ? "border-[var(--qp-accent)] qp-surface-2 qp-text"
+                    : "qp-border qp-text-muted"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Profile Identity Header with Permanent Copyable Unique ID & Edit Profile Action */}
-      <section className="rounded-lg border qp-border qp-surface p-5">
+      <section className="rounded-lg border qp-border qp-surface p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4 min-w-0">
             <img
@@ -199,8 +339,8 @@ export const ProfileView: React.FC = () => {
       </section>
 
       {/* Regional Localization & Data Backup Controls */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <section className="xl:col-span-7 rounded-lg border qp-border qp-surface p-5 space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
+        <section className="xl:col-span-7 rounded-lg border qp-border qp-surface p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b qp-border">
             <div className="flex items-center gap-2">
               <Globe className="w-4 h-4 qp-bull" />
@@ -282,14 +422,23 @@ export const ProfileView: React.FC = () => {
           </div>
         </section>
 
-        <section className="xl:col-span-5 rounded-lg border qp-border qp-surface p-5 flex flex-col justify-between gap-4">
-          <div className="pb-3 border-b qp-border">
-            <h2 className="font-display font-bold text-base qp-text">
-              Account Backup & Data Export
-            </h2>
-            <p className="text-xs qp-text-muted mt-0.5">
-              Download your isolated holdings, trade ledger, and preferences anytime ({authUser?.provider === "firebase-google" ? "Cloud Synced" : "Local Isolated Store"}).
-            </p>
+        <section className="xl:col-span-5 rounded-lg border qp-border qp-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div className="pb-3 border-b qp-border flex items-start justify-between gap-2">
+            <div>
+              <h2 className="font-display font-bold text-base qp-text">
+                Account Backup &amp; Data Export
+              </h2>
+              <p className="text-xs qp-text-muted mt-0.5">
+                Download your isolated holdings, trade ledger, and preferences anytime (
+                {authUser?.provider !== "local" && authUser?.emailVerified
+                  ? "Cloud Firestore Synced"
+                  : authUser?.provider === "firebase-email"
+                  ? "Pending Email Verification"
+                  : "Local Isolated Store"}
+                ).
+              </p>
+            </div>
+            <PWAInstallButton compact />
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <button
@@ -627,6 +776,150 @@ export const ProfileView: React.FC = () => {
           </div>
         )}
       </section>
+      {/* Keyboard Shortcuts Reference (Moved from Top Header for Minimalist Chrome) */}
+      <section className="rounded-xl border qp-border qp-surface p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b qp-border">
+          <div className="flex items-center gap-2.5">
+            <Keyboard className="w-4 h-4 qp-bull" />
+            <div>
+              <h2 className="font-display font-bold text-base qp-text">Keyboard Shortcuts</h2>
+              <p className="text-xs qp-text-muted">
+                Active globally across QuantPulse AI (automatically paused while typing in text fields).
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-mono qp-text-muted">Press ? anytime</span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {PROFILE_SHORTCUTS.map((sc) => (
+            <div
+              key={sc.label}
+              className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border qp-border qp-surface-2 text-xs"
+            >
+              <span className="qp-text-secondary">{sc.label}</span>
+              <div className="flex items-center gap-1 shrink-0">
+                {sc.keys.map((k, idx) => (
+                  <React.Fragment key={k}>
+                    {idx > 0 && <span className="text-[10px] qp-text-muted">+</span>}
+                    <kbd className="rounded border qp-border qp-surface px-2 py-0.5 font-mono text-[11px] font-semibold qp-text">
+                      {k}
+                    </kbd>
+                  </React.Fragment>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Danger Zone: Permanent Account & Cloud Data Deletion */}
+      <section className="rounded-xl border border-red-500/35 bg-red-500/5 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 qp-bear shrink-0 mt-0.5" />
+          <div>
+            <h2 className="font-display font-bold text-sm qp-bear">Danger Zone — Delete Account</h2>
+            <p className="text-xs qp-text-secondary mt-1 max-w-2xl leading-relaxed">
+              Permanently erase your QuantPulse AI profile ({profile.uid}), Cloud Firestore holdings, trade ledger, alerts, saved chart layouts, prediction audits, your public community ideas, and authentication record. This action cannot be undone.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setDeleteConfirmText("");
+            setDeleteError(null);
+            setDeleteModalOpen(true);
+          }}
+          className="h-9 px-4 rounded-lg border border-red-500/50 bg-red-500/15 hover:bg-red-500/25 text-xs font-bold qp-bear inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+          Delete Account
+        </button>
+      </section>
+
+      {/* Delete Account Confirmation Modal */}
+      {deleteModalOpen && (
+        <div
+          className="qp-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => !deletingAccount && setDeleteModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm permanent account deletion"
+        >
+          <div
+            className="qp-modal-enter w-full max-w-md rounded-xl border border-red-500/40 qp-surface p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-red-500/15 flex items-center justify-center qp-bear shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-bold text-base qp-text">
+                    Permanently delete account?
+                  </h3>
+                  <p className="text-[11px] font-mono qp-text-muted">{profile.uid}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteModalOpen(false)}
+                className="p-1 rounded qp-text-muted hover:qp-text"
+                aria-label="Close confirmation dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs qp-text-secondary leading-relaxed">
+              This will immediately delete your Firebase Authentication account, all Cloud Firestore records, and local workspace data. Type{" "}
+              <strong className="font-mono qp-bear">DELETE</strong> below to confirm.
+            </p>
+
+            <input
+              type="text"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder='Type "DELETE" to confirm'
+              className="w-full h-10 px-3 text-sm font-mono rounded-lg border qp-border qp-surface-2 qp-text focus:outline-none focus:border-red-500"
+              autoFocus
+            />
+
+            {deleteError && (
+              <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs qp-bear">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => setDeleteModalOpen(false)}
+                className="h-9 px-4 rounded-lg border qp-border qp-surface-2 text-xs font-semibold qp-text hover:bg-[var(--qp-surface-hover)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingAccount || deleteConfirmText.trim().toUpperCase() !== "DELETE"}
+                onClick={handleConfirmDeleteAccount}
+                className="h-9 px-4 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-bold text-white inline-flex items-center gap-1.5 disabled:opacity-40"
+              >
+                {deletingAccount ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                Permanently Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -36,6 +36,10 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
 
+    function parentIdeaExists(ideaId) {
+      return exists(/databases/$(database)/documents/community_ideas/$(ideaId));
+    }
+
     function isValidTicker(sym) {
       return sym is string && sym.size() >= 1 && sym.size() <= 16 && sym.matches('^[A-Z0-9.\\-\\^]{1,15}$');
     }
@@ -61,10 +65,27 @@ service cloud.firestore {
         && p.dailyBriefs is bool;
     }
 
+    function isValidIndicators(ind) {
+      return ind is map
+        && ind.keys().hasAll(['ema', 'bollinger', 'volume', 'rsi', 'macd'])
+        && ind.keys().hasOnly(['ema', 'bollinger', 'volume', 'rsi', 'macd'])
+        && ind.ema is bool
+        && ind.bollinger is bool
+        && ind.volume is bool
+        && ind.rsi is bool
+        && ind.macd is bool;
+    }
+
     function isValidWatchlist(listVal) {
       return listVal is list
         && listVal.size() <= 40
         && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 16));
+    }
+
+    function isValidUpvoterList(listVal) {
+      return listVal is list
+        && listVal.size() <= 200
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 128));
     }
 
     // Validation Blueprints
@@ -157,6 +178,99 @@ service cloud.firestore {
         && data.read is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidPredictionAudit(data) {
+      return data.keys().hasAll([
+          'ownerId', 'symbol', 'horizon', 'rating', 'entryPriceNative',
+          'predictedPriceNative', 'actualPriceNative', 'errorMarginPct',
+          'status', 'timestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'symbol', 'horizon', 'rating', 'entryPriceNative',
+          'predictedPriceNative', 'actualPriceNative', 'errorMarginPct',
+          'status', 'timestamp', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidTicker(data.symbol)
+        && data.horizon in ['7D', '30D', '1Y']
+        && data.rating in ['Strong Buy', 'Accumulate', 'Trim / Sell', 'Strong Sell']
+        && data.entryPriceNative is number && data.entryPriceNative > 0 && data.entryPriceNative <= 100000000
+        && data.predictedPriceNative is number && data.predictedPriceNative > 0 && data.predictedPriceNative <= 100000000
+        && data.actualPriceNative is number && data.actualPriceNative > 0 && data.actualPriceNative <= 100000000
+        && data.errorMarginPct is number && data.errorMarginPct >= -1000 && data.errorMarginPct <= 1000
+        && data.status in ['Hit', 'Tracking', 'Recalibrated']
+        && data.timestamp is string && data.timestamp.size() >= 4 && data.timestamp.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedLayout(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'symbol', 'timeframe', 'forecastHorizon',
+          'chartStyle', 'indicators', 'savedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'symbol', 'timeframe', 'forecastHorizon',
+          'chartStyle', 'indicators', 'savedAt', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidTicker(data.symbol)
+        && data.timeframe in ['1D', '1W', '1M', '6M', '1Y', '3Y', '5Y', 'MAX']
+        && data.forecastHorizon in ['OFF', '7D', '30D', '1Y']
+        && data.chartStyle in ['area', 'candles']
+        && isValidIndicators(data.indicators)
+        && data.savedAt is string && data.savedAt.size() >= 4 && data.savedAt.size() <= 32
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityIdea(data) {
+      return data.keys().hasAll([
+          'authorAuthId', 'authorUid', 'authorName', 'authorHandle', 'authorBadge', 'authorAvatar',
+          'symbol', 'direction', 'timeframe', 'title', 'thesis',
+          'entryNative', 'targetNative', 'stopLossNative',
+          'upvotes', 'upvoterIds', 'visibility', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorAuthId', 'authorUid', 'authorName', 'authorHandle', 'authorBadge', 'authorAvatar',
+          'symbol', 'direction', 'timeframe', 'title', 'thesis',
+          'entryNative', 'targetNative', 'stopLossNative',
+          'upvotes', 'upvoterIds', 'visibility', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.authorAuthId)
+        && data.authorUid is string && data.authorUid.size() >= 9 && data.authorUid.size() <= 20 && data.authorUid.matches('^QP-[0-9]{6}$')
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && data.authorHandle is string && data.authorHandle.size() >= 1 && data.authorHandle.size() <= 36
+        && data.authorBadge is string && data.authorBadge.size() >= 1 && data.authorBadge.size() <= 40
+        && data.authorAvatar is string && data.authorAvatar.size() <= 512
+        && isValidTicker(data.symbol)
+        && data.direction in ['Bullish', 'Bearish']
+        && data.timeframe in ['7D Swing', '30D Trend', '1Y Position']
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.thesis is string && data.thesis.size() >= 5 && data.thesis.size() <= 1200
+        && data.entryNative is number && data.entryNative > 0 && data.entryNative <= 100000000
+        && data.targetNative is number && data.targetNative > 0 && data.targetNative <= 100000000
+        && data.stopLossNative is number && data.stopLossNative > 0 && data.stopLossNative <= 100000000
+        && data.upvotes is number && data.upvotes >= 0 && data.upvotes <= 1000000
+        && isValidUpvoterList(data.upvoterIds)
+        && data.visibility == 'public'
+        && data.createdAtIso is string && data.createdAtIso.size() >= 4 && data.createdAtIso.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityComment(data) {
+      return data.keys().hasAll(['authorAuthId', 'author', 'text', 'timestamp', 'visibility', 'createdAt'])
+        && data.keys().hasOnly(['authorAuthId', 'author', 'text', 'timestamp', 'visibility', 'createdAt'])
+        && isValidId(data.authorAuthId)
+        && data.authorAuthId == request.auth.uid
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 96
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.timestamp is string && data.timestamp.size() >= 4 && data.timestamp.size() <= 40
+        && data.visibility == 'public'
+        && data.createdAt is timestamp;
     }
 
     // Collection: /users/{userId} (PII strictly owner-only, list forbidden)
@@ -295,6 +409,98 @@ service cloud.firestore {
           && parentUserExists(userId);
 
         allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(notificationId) && isOwner(userId) && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/audits/{auditId} (Immutable Prediction Audit Log)
+      match /audits/{auditId} {
+        allow get: if isValidId(userId) && isValidId(auditId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isOwner(userId)
+          && isValidPredictionAudit(incoming())
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(auditId) && isOwner(userId) && parentUserExists(userId);
+      }
+
+      // Subcollection: /users/{userId}/layouts/{layoutId} (Saved Chart Workspaces)
+      match /layouts/{layoutId} {
+        allow get: if isValidId(userId) && isValidId(layoutId) && isOwner(userId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(layoutId)
+          && isOwner(userId)
+          && isValidSavedLayout(incoming())
+          && incoming().createdAt == request.time
+          && parentUserExists(userId);
+
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(layoutId) && isOwner(userId) && parentUserExists(userId);
+      }
+    }
+
+    // Collection: /community_ideas/{ideaId} (Public multi-user trade theses)
+    match /community_ideas/{ideaId} {
+      allow get: if isSignedIn() && isValidId(ideaId) && existing().visibility == 'public';
+      allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+      allow create: if isVerifiedUser()
+        && isValidId(ideaId)
+        && isValidCommunityIdea(incoming())
+        && incoming().authorAuthId == request.auth.uid
+        && incoming().upvotes == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(ideaId)
+        && isValidCommunityIdea(incoming())
+        && incoming().authorAuthId == existing().authorAuthId
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdAtIso == existing().createdAtIso
+        && incoming().updatedAt == request.time
+        && (
+          // Action Tier 1 (Owner): Edit own thesis or author display details
+          (existing().authorAuthId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'authorName', 'authorHandle', 'authorBadge', 'authorAvatar',
+              'title', 'thesis', 'targetNative', 'stopLossNative', 'updatedAt'
+            ])) ||
+          // Action Tier 2 (Community Upvote): Strictly +/- 1 step on upvotes & upvoterIds
+          ((incoming().upvotes == existing().upvotes + 1 || incoming().upvotes == existing().upvotes - 1)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['upvotes', 'upvoterIds', 'updatedAt']))
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(ideaId)
+        && existing().authorAuthId == request.auth.uid;
+
+      // Subcollection: /community_ideas/{ideaId}/comments/{commentId}
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(ideaId) && isValidId(commentId) && existing().visibility == 'public' && parentIdeaExists(ideaId);
+        allow list: if isSignedIn() && resource.data.visibility == 'public';
+
+        allow create: if isVerifiedUser()
+          && isValidId(ideaId)
+          && isValidId(commentId)
+          && isValidCommunityComment(incoming())
+          && incoming().createdAt == request.time
+          && parentIdeaExists(ideaId);
+
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(ideaId)
+          && isValidId(commentId)
+          && existing().authorAuthId == request.auth.uid
+          && parentIdeaExists(ideaId);
       }
     }
   }

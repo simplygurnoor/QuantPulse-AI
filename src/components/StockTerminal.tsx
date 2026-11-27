@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  GitCompareArrows,
   Loader2,
   RefreshCw,
   Star,
@@ -17,6 +18,7 @@ import { useApp } from "../context/AppContext";
 import { convertAmount, CURRENCY_SYMBOLS, formatMoney, formatPercent } from "../lib/currency";
 import { formatDateTimeInTz } from "../lib/localization";
 import { getExchangeGroupForSymbol, getMarketSessionStatus } from "../lib/marketHours";
+import { classifyNewsCatalyst } from "../lib/quantEngine";
 import { safeFetchJson } from "../lib/safeJson";
 import { CompanyLogo } from "./CompanyLogo";
 import { InteractiveChart } from "./InteractiveChart";
@@ -41,6 +43,9 @@ export const StockTerminal: React.FC = () => {
     toggleWatchlist,
     timeframe,
     setActiveView,
+    navigationOrigin,
+    goBackFromStock,
+    setCompareSymbols,
     portfolio,
     executeTrade,
     getStockMeta,
@@ -111,8 +116,12 @@ export const StockTerminal: React.FC = () => {
           macd: signal.macdValue,
           ema50: formatMoney(signal.ema50, stock.nativeCurrency, currency, fxRates),
           sma200: formatMoney(signal.sma200, stock.nativeCurrency, currency, fxRates),
-          volumeSurge: signal.volumeSurge,
-          backtestAccuracy: signal.backtestAccuracy,
+          volumeSurge: signal.volumeRatio20,
+          regime: signal.regime,
+          zScore20: signal.zScore20,
+          relativeStrengthPct: signal.relativeStrengthPct,
+          atrPct: signal.atrPct,
+          backtestAccuracy: signal.rolling30dHitRate,
           newsSentiment: signal.newsSentimentAggregate,
           sentimentWeight: signal.calibratedSentimentWeight,
         },
@@ -211,30 +220,34 @@ export const StockTerminal: React.FC = () => {
       : 0;
 
   return (
-    <div className="space-y-5">
-      {/* Breadcrumb Back to Market Discovery Feed */}
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2 qp-text-muted">
+    <div className="space-y-6">
+      {/* Contextual Focus-Mode Back Navigation Bar */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => setActiveView("home")}
-            className="inline-flex items-center gap-1.5 font-medium qp-text-secondary hover:qp-text transition-colors"
+            onClick={goBackFromStock}
+            className="qp-tactile min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 rounded-lg border qp-border qp-surface hover:border-[var(--qp-border-strong)] hover:bg-[var(--qp-surface-2)] inline-flex items-center gap-2 text-xs font-semibold qp-text whitespace-nowrap shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Market Feed
+            <ArrowLeft className="w-3.5 h-3.5 qp-bull" />
+            <span>Back to {navigationOrigin.label}</span>
           </button>
-          <span aria-hidden="true">/</span>
-          <span className="font-mono font-semibold qp-text">{stock.symbol}</span>
+          <span className="hidden sm:inline text-xs qp-text-muted">/</span>
+          <span className="hidden sm:inline font-mono text-xs font-semibold qp-text-secondary truncate">
+            {stock.symbol}
+          </span>
         </div>
-        <span className="font-mono text-[11px] qp-text-muted">/stock/{stock.symbol}</span>
+        <span className="text-[11px] qp-text-muted hidden sm:inline">
+          Full-screen focus view
+        </span>
       </div>
 
       {/* Live Exchange Open / Closed Status Banner */}
       <div
-        className={`rounded-lg border px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
+        className={`rounded-xl border px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${
           marketSession.isOpen
-            ? "border-emerald-500/30 bg-emerald-500/8"
-            : "border-amber-500/30 bg-amber-500/8"
+            ? "border-emerald-500/25 bg-emerald-500/8"
+            : "border-amber-500/25 bg-amber-500/8"
         }`}
       >
         <div className="flex items-center gap-2.5">
@@ -259,13 +272,13 @@ export const StockTerminal: React.FC = () => {
       </div>
 
       {/* Stock Terminal Identity Header */}
-      <div className="rounded-lg border qp-border qp-surface p-4 sm:p-5">
+      <div className="rounded-xl border qp-border qp-surface p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <CompanyLogo symbol={stock.symbol} size="lg" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                <h1 className="font-display font-bold text-xl sm:text-2xl tracking-tight qp-text">
+                <h1 className="qp-fluid-h1 font-display font-bold tracking-tight qp-text">
                   {stock.name}
                 </h1>
                 <span className="font-mono font-semibold text-sm qp-text-muted">{stock.symbol}</span>
@@ -302,11 +315,11 @@ export const StockTerminal: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between lg:justify-end gap-5">
             <div className="text-left lg:text-right">
               <div
-                className={`font-mono font-bold text-2xl sm:text-3xl tracking-tight rounded px-1.5 -mx-1.5 transition-colors duration-500 ${
+                className={`qp-fluid-price font-mono font-bold tracking-tight rounded-md px-2 -mx-2 py-0.5 ${
                   tickFlash === "up"
-                    ? "bg-emerald-500/20 qp-bull"
+                    ? "qp-tick-up"
                     : tickFlash === "down"
-                    ? "bg-red-500/20 qp-bear"
+                    ? "qp-tick-down"
                     : "qp-text"
                 }`}
               >
@@ -325,11 +338,11 @@ export const StockTerminal: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => toggleWatchlist(stock.symbol)}
-                className={`h-9 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                className={`qp-tactile min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap ${
                   inWatchlist
                     ? "border-[var(--qp-accent)] qp-bull qp-surface-2"
                     : "qp-border qp-surface-2 qp-text-secondary hover:qp-text"
@@ -342,12 +355,27 @@ export const StockTerminal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
+                  setCompareSymbols([
+                    stock.symbol,
+                    stock.symbol === "NVDA" ? "AMD" : stock.symbol === "RELIANCE.NS" ? "TCS.NS" : "NVDA",
+                  ]);
+                  setActiveView("compare");
+                }}
+                className="qp-tactile min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] text-xs font-medium qp-text flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <GitCompareArrows className="w-3.5 h-3.5 qp-bull" />
+                Compare
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
                   setShowAlertForm(!showAlertForm);
                   setAlertPriceInput(
                     convertAmount(stock.basePrice * 1.03, stock.nativeCurrency, currency, fxRates).toFixed(2)
                   );
                 }}
-                className="h-9 px-3 rounded-lg border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] text-xs font-medium qp-text flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                className="qp-tactile min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-lg border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] text-xs font-medium qp-text flex items-center gap-1.5 whitespace-nowrap"
               >
                 <BellPlus className="w-3.5 h-3.5" />
                 Set Alert
@@ -408,9 +436,9 @@ export const StockTerminal: React.FC = () => {
       <InteractiveChart stock={stock} bars={bars} signal={signal} />
 
       {/* Buy / Sell / Paper-Trade Action Panel + High-Conviction AI Breakdown */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6">
         {/* Left 4 Cols: Real Buy / Sell / Paper-Trade Action Ticket */}
-        <section className="xl:col-span-4 rounded-lg border qp-border qp-surface p-5 flex flex-col justify-between gap-4">
+        <section className="xl:col-span-4 rounded-lg border qp-border qp-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div className="space-y-4">
             <div className="flex items-center justify-between pb-3 border-b qp-border">
               <div>
@@ -435,7 +463,7 @@ export const StockTerminal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTradeSide("BUY")}
-                className={`py-2 text-xs font-bold rounded-md transition-colors ${
+                className={`qp-tactile min-h-[40px] sm:min-h-0 py-2 text-xs font-bold rounded-md ${
                   tradeSide === "BUY"
                     ? "bg-emerald-500 text-[#04130d]"
                     : "qp-text-muted hover:qp-text"
@@ -446,7 +474,7 @@ export const StockTerminal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setTradeSide("SELL")}
-                className={`py-2 text-xs font-bold rounded-md transition-colors ${
+                className={`qp-tactile min-h-[40px] sm:min-h-0 py-2 text-xs font-bold rounded-md ${
                   tradeSide === "SELL"
                     ? "bg-red-500 text-white"
                     : "qp-text-muted hover:qp-text"
@@ -478,7 +506,7 @@ export const StockTerminal: React.FC = () => {
                       key={q}
                       type="button"
                       onClick={() => setTradeShares(String(q))}
-                      className="flex-1 py-1 text-[11px] font-mono rounded border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] qp-text-secondary"
+                      className="qp-tactile min-h-[38px] sm:min-h-0 flex-1 py-1 text-[11px] font-mono rounded border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] qp-text-secondary"
                     >
                       {q}
                     </button>
@@ -487,7 +515,7 @@ export const StockTerminal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setTradeShares(String(ownedHolding.shares))}
-                      className="px-2 py-1 text-[11px] font-mono rounded border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] qp-bull"
+                      className="qp-tactile min-h-[38px] sm:min-h-0 px-2 py-1 text-[11px] font-mono rounded border qp-border qp-surface-2 hover:bg-[var(--qp-surface-hover)] qp-bull"
                     >
                       Max
                     </button>
@@ -540,7 +568,7 @@ export const StockTerminal: React.FC = () => {
               <button
                 type="submit"
                 disabled={tradeSide === "SELL" && (!ownedHolding || ownedHolding.shares <= 0)}
-                className={`w-full h-10 rounded-lg text-xs font-bold transition-opacity disabled:opacity-40 ${
+                className={`qp-tactile w-full min-h-[44px] sm:min-h-[40px] h-11 sm:h-10 rounded-lg text-xs font-bold disabled:opacity-40 ${
                   tradeSide === "BUY"
                     ? "bg-emerald-500 text-[#04130d] hover:bg-emerald-400"
                     : "bg-red-500 text-white hover:bg-red-400"
@@ -588,10 +616,24 @@ export const StockTerminal: React.FC = () => {
         </section>
 
         {/* Right 8 Cols: High-Conviction Multi-Factor Signal Breakdown */}
-        <section className="xl:col-span-8 rounded-lg border qp-border qp-surface p-5 space-y-5">
+        <section className="xl:col-span-8 rounded-lg border qp-border qp-surface p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b qp-border">
             <div>
-              <div className="text-xs qp-text-muted">Multi-Factor Conviction Rating</div>
+              <div className="flex flex-wrap items-center gap-2 text-xs qp-text-muted">
+                <span>Multi-Factor Conviction Rating</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono font-semibold qp-text-secondary">
+                  {signal.regime === "Trending"
+                    ? "Trending Mode (EMA/MACD)"
+                    : "Range-Bound Mode (RSI/BB)"}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className={`font-mono font-semibold ${signal.volumeConfirmed ? "qp-bull" : "qp-warn"}`}>
+                  {signal.volumeConfirmed
+                    ? `Vol Confirmed (${signal.volumeRatio20}x)`
+                    : `Vol ${signal.volumeRatio20}x (<1.2x caps Strong)`}
+                </span>
+              </div>
               <div className="flex flex-wrap items-baseline gap-3 mt-1">
                 <h2
                   className={`font-display font-extrabold text-2xl tracking-tight ${
@@ -604,7 +646,7 @@ export const StockTerminal: React.FC = () => {
                   {signal.convictionScore}/100 Conviction
                 </span>
                 <span className="text-xs qp-text-muted">
-                  · {signal.backtestAccuracy}% Historical Signal Accuracy
+                  · {signal.rolling30dHitRate}% Rolling 30D Hit Rate
                 </span>
               </div>
             </div>
@@ -619,7 +661,7 @@ export const StockTerminal: React.FC = () => {
             </button>
           </div>
 
-          {/* Horizon Price Targets & Execution Levels */}
+          {/* Horizon Price Targets & ATR Probability Cone */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div>
               <div className="text-xs qp-text-muted">7-Day Target</div>
@@ -631,9 +673,9 @@ export const StockTerminal: React.FC = () => {
               </div>
             </div>
             <div>
-              <div className="text-xs qp-text-muted">30-Day Target</div>
+              <div className="text-xs qp-text-muted">30D Base Target</div>
               <div className="font-mono font-bold text-base qp-text mt-1">
-                {formatMoney(signal.target30d, stock.nativeCurrency, currency, fxRates)}
+                {formatMoney(signal.targetCone30d.base, stock.nativeCurrency, currency, fxRates)}
               </div>
               <div className={`font-mono text-xs ${signal.expectedReturn30d >= 0 ? "qp-bull" : "qp-bear"}`}>
                 {formatPercent(signal.expectedReturn30d)}
@@ -649,13 +691,35 @@ export const StockTerminal: React.FC = () => {
               </div>
             </div>
             <div>
-              <div className="text-xs qp-text-muted">Stop-Loss / R:R</div>
+              <div className="text-xs qp-text-muted">Invalidation Stop / R:R</div>
               <div className="font-mono font-bold text-base qp-bear mt-1">
                 {formatMoney(signal.stopLoss, stock.nativeCurrency, currency, fxRates)}
               </div>
               <div className="font-mono text-xs qp-text-secondary">
                 R:R {signal.riskRewardRatio.toFixed(2)}x
               </div>
+            </div>
+          </div>
+
+          {/* ATR 30-Day Probability Cone Strip (Low / Base / High) */}
+          <div className="rounded-lg border qp-border qp-surface-2 px-3.5 py-2.5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div>
+              <span className="qp-text-muted">30D ATR Cone · Low: </span>
+              <strong className="font-mono qp-bear">
+                {formatMoney(signal.targetCone30d.low, stock.nativeCurrency, currency, fxRates)}
+              </strong>
+            </div>
+            <div>
+              <span className="qp-text-muted">Base Target: </span>
+              <strong className="font-mono qp-text">
+                {formatMoney(signal.targetCone30d.base, stock.nativeCurrency, currency, fxRates)}
+              </strong>
+            </div>
+            <div>
+              <span className="qp-text-muted">High Target: </span>
+              <strong className="font-mono qp-bull">
+                {formatMoney(signal.targetCone30d.high, stock.nativeCurrency, currency, fxRates)}
+              </strong>
             </div>
           </div>
 
@@ -668,8 +732,11 @@ export const StockTerminal: React.FC = () => {
               </strong>
             </span>
             <span className="qp-text-muted">
-              Annualized Volatility:{" "}
-              <strong className="font-mono qp-text">{signal.volatilityAnnual}%</strong>
+              ATR (14):{" "}
+              <strong className="font-mono qp-text">
+                {formatMoney(signal.atr14, stock.nativeCurrency, currency, fxRates)} ({signal.atrPct}%)
+              </strong>{" "}
+              · Vol: <strong className="font-mono qp-text">{signal.volatilityAnnual}%</strong>
             </span>
           </div>
 
@@ -718,14 +785,9 @@ export const StockTerminal: React.FC = () => {
               </div>
             </div>
             <div>
-              <div className="qp-text-muted">50-Day EMA</div>
+              <div className="qp-text-muted">50-EMA / 200-SMA</div>
               <div className="font-mono font-semibold qp-text mt-0.5">
-                {formatMoney(signal.ema50, stock.nativeCurrency, currency, fxRates)}
-              </div>
-            </div>
-            <div>
-              <div className="qp-text-muted">200-Day SMA</div>
-              <div className="font-mono font-semibold qp-text mt-0.5">
+                {formatMoney(signal.ema50, stock.nativeCurrency, currency, fxRates)} /{" "}
                 {formatMoney(signal.sma200, stock.nativeCurrency, currency, fxRates)}
               </div>
             </div>
@@ -740,19 +802,40 @@ export const StockTerminal: React.FC = () => {
               </div>
             </div>
             <div>
-              <div className="qp-text-muted">Bollinger Bands</div>
-              <div className="font-medium qp-text mt-0.5">{signal.bollingerPosition}</div>
+              <div className="qp-text-muted">20D Volume Ratio</div>
+              <div className={`font-mono font-semibold mt-0.5 ${signal.volumeConfirmed ? "qp-bull" : "qp-text"}`}>
+                {signal.volumeRatio20}x{" "}
+                <span className="font-sans font-normal qp-text-muted">
+                  ({signal.volumeConfirmed ? "Confirmed" : "Normal"})
+                </span>
+              </div>
             </div>
             <div>
-              <div className="qp-text-muted">Relative Volume</div>
-              <div className="font-mono font-semibold qp-text mt-0.5">{signal.volumeSurge}x Avg</div>
+              <div className="qp-text-muted">20D Price Z-Score</div>
+              <div className="font-mono font-semibold qp-text mt-0.5">
+                {signal.zScore20 >= 0 ? "+" : ""}
+                {signal.zScore20}σ{" "}
+                <span className="font-sans font-normal qp-text-muted">
+                  ({Math.abs(signal.zScore20) > 1.8 ? "Stretched" : "Normal"})
+                </span>
+              </div>
+            </div>
+            <div>
+              <div className="qp-text-muted">RS vs {signal.benchmarkSymbol}</div>
+              <div
+                className={`font-mono font-semibold mt-0.5 ${
+                  signal.relativeStrengthPct >= 0 ? "qp-bull" : "qp-bear"
+                }`}
+              >
+                {formatPercent(signal.relativeStrengthPct)}
+              </div>
             </div>
           </div>
         </section>
       </div>
 
       {/* AI Reasoning Summary & Fundamental Moat */}
-      <section className="rounded-lg border qp-border qp-surface p-5 space-y-4">
+      <section className="rounded-lg border qp-border qp-surface p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b qp-border">
           <div>
             <h2 className="font-display font-bold text-base qp-text">
@@ -815,7 +898,7 @@ export const StockTerminal: React.FC = () => {
       </section>
 
       {/* Stock-Specific Breaking News & Self-Learning Calibration Feedback Loop */}
-      <section className="rounded-lg border qp-border qp-surface p-5">
+      <section className="rounded-lg border qp-border qp-surface p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b qp-border">
           <div>
             <h2 className="font-display font-bold text-base qp-text">
@@ -843,6 +926,8 @@ export const StockTerminal: React.FC = () => {
           {stockNews.slice(0, 6).map((item) => {
             const bull = item.sentimentScore >= 0.15;
             const bear = item.sentimentScore <= -0.15;
+            const tierMeta = classifyNewsCatalyst(item);
+            const decayPct = Math.round((item.decayWeight ?? tierMeta.decayWeight) * 100);
             return (
               <div
                 key={item.id}
@@ -850,6 +935,17 @@ export const StockTerminal: React.FC = () => {
               >
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-xs qp-text-muted">
+                    <span
+                      className={`font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded border qp-border ${
+                        tierMeta.tier === 1
+                          ? "qp-bull qp-surface-2"
+                          : tierMeta.tier === 2
+                          ? "qp-text-secondary qp-surface-2"
+                          : "qp-text-muted"
+                      }`}
+                    >
+                      {item.tierLabel || tierMeta.tierLabel}
+                    </span>
                     <span className="font-medium qp-text-secondary">{item.source}</span>
                     <span aria-hidden="true">·</span>
                     <span>{formatDateTimeInTz(item.publishedAt, timezone, timeFormat, true)}</span>
@@ -863,7 +959,7 @@ export const StockTerminal: React.FC = () => {
                       {item.sentimentScore.toFixed(2)}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono">Impact {item.impactScore}/100</span>
+                    <span className="font-mono">Decay {decayPct}%</span>
                   </div>
 
                   <h3 className="text-sm font-medium qp-text leading-snug">{item.title}</h3>

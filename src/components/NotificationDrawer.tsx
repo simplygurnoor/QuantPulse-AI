@@ -84,16 +84,21 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, on
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end"
+      className="qp-backdrop-enter fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-end md:items-stretch md:justify-end"
       role="dialog"
       aria-modal="true"
       aria-label="Watchlist Notification Center"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md h-full border-l qp-border-strong qp-surface shadow-2xl flex flex-col"
+        className="qp-responsive-drawer w-full md:max-w-md max-h-[88dvh] md:max-h-none md:h-full rounded-t-2xl md:rounded-none border-t md:border-t-0 md:border-l qp-border-strong qp-surface shadow-2xl flex flex-col pb-safe md:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Bottom-Sheet Handle */}
+        <div className="md:hidden flex justify-center pt-2.5 pb-1 shrink-0">
+          <span className="h-1 w-10 rounded-full bg-[var(--qp-border-strong)]" />
+        </div>
+
         {/* Header */}
         <div className="px-4 py-3.5 border-b qp-border flex items-center justify-between gap-2">
           <div>
@@ -127,7 +132,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, on
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-md qp-text-muted hover:qp-text hover:bg-[var(--qp-surface-hover)]"
+              className="qp-tactile h-10 w-10 md:h-8 md:w-8 rounded-md flex items-center justify-center qp-text-muted hover:qp-text hover:bg-[var(--qp-surface-hover)]"
               aria-label="Close notification center"
             >
               <X className="w-4 h-4" />
@@ -137,7 +142,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, on
 
         {/* Category & Ticker Filters */}
         <div className="px-4 py-2.5 border-b qp-border qp-surface-2 space-y-2">
-          <div className="flex items-center gap-1 overflow-x-auto">
+          <div className="qp-scroll-snap flex items-center gap-1 overflow-x-auto">
             {(
               [
                 { id: "ALL", label: "All Alerts" },
@@ -150,7 +155,7 @@ export const NotificationDrawer: React.FC<NotificationDrawerProps> = ({ open, on
                 key={tab.id}
                 type="button"
                 onClick={() => setCategoryFilter(tab.id)}
-                className={`px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap transition-colors ${
+                className={`qp-tactile snap-start min-h-[38px] md:min-h-0 px-3 md:px-2.5 py-1 rounded text-[11px] font-medium whitespace-nowrap shrink-0 ${
                   categoryFilter === tab.id
                     ? "qp-surface qp-text border qp-border font-semibold"
                     : "qp-text-muted hover:qp-text"
